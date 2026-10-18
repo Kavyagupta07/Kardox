@@ -1,0 +1,114 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    color-scheme: dark;
+  }
+
+  html,
+  body,
+  #root {
+    height: 100%;
+  }
+
+  body {
+    @apply bg-canvas text-ink-100 font-sans antialiased;
+    background-image: theme("backgroundImage.radial-fade");
+    background-attachment: fixed;
+  }
+
+  * {
+    @apply border-line;
+  }
+
+  ::selection {
+    background: rgba(34, 227, 158, 0.28);
+  }
+
+  ::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+  }
+  ::-webkit-scrollbar-thumb {
+    @apply bg-surface-2 rounded-full;
+    border: 2px solid transparent;
+    background-clip: content-box;
+  }
+  ::-webkit-scrollbar-thumb:hover {
+    background-color: rgba(148, 163, 184, 0.35);
+    background-clip: content-box;
+  }
+
+  :focus-visible {
+    @apply outline-none ring-2 ring-brand-400/70 ring-offset-2 ring-offset-canvas;
+  }
+
+  input,
+  select,
+  textarea,
+  button {
+    font: inherit;
+  }
+}
+
+@layer components {
+  .card {
+    @apply rounded-2xl border border-line bg-surface/80 shadow-card backdrop-blur;
+  }
+
+  .card-pad {
+    @apply card p-5 sm:p-6;
+  }
+
+  .label {
+    @apply block text-xs font-medium uppercase tracking-wide text-ink-400;
+  }
+
+  .input {
+    @apply w-full rounded-xl border border-line bg-canvas/60 px-3.5 py-2.5 text-sm text-ink-100
+      placeholder:text-ink-500 transition
+      focus:border-brand-400/60 focus:bg-canvas focus:outline-none focus:ring-2 focus:ring-brand-400/25;
+  }
+
+  .input-invalid {
+    @apply border-rose-500/60 focus:border-rose-500 focus:ring-rose-500/20;
+  }
+
+  .chip {
+    @apply inline-flex items-center gap-1.5 rounded-full border border-line bg-canvas/60 px-2.5 py-1 text-xs font-medium text-ink-300;
+  }
+
+  .nav-link {
+    @apply flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-ink-300 transition
+      hover:bg-surface-2 hover:text-ink-100;
+  }
+
+  .nav-link-active {
+    @apply bg-brand-500/12 text-brand-200 hover:bg-brand-500/15 hover:text-brand-100;
+  }
+
+  .table-row {
+    @apply border-b border-line/70 last:border-0;
+  }
+
+  .skeleton {
+    @apply relative overflow-hidden rounded-lg bg-surface-2/70;
+  }
+  .skeleton::after {
+    content: "";
+    @apply absolute inset-0 -translate-x-full;
+    background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.06), transparent);
+    animation: shimmer 1.6s infinite;
+  }
+}
+
+@layer utilities {
+  .tnum {
+    font-variant-numeric: tabular-nums;
+  }
+  .no-scrollbar::-webkit-scrollbar {
+    display: none;
+  }
+}

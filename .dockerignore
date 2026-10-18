@@ -1,0 +1,34 @@
+# Build context hygiene. Keeping this tight is what makes the image small and the
+# build cache effective — and it stops host (Windows) node_modules from being
+# copied into a Linux image, which would produce native-module errors.
+
+node_modules
+**/node_modules
+
+# Build output recreated inside the image
+**/dist
+**/build
+**/*.tsbuildinfo
+
+# Local runtime data — never bake a developer's JSON store into an image
+apps/api/data
+
+# Tests / coverage
+coverage
+
+# VCS + editor + OS noise
+.git
+.gitignore
+.vscode
+.idea
+.DS_Store
+Thumbs.db
+
+# Secrets (example files are still allowed through)
+.env
+.env.*
+!.env.example
+*.log
+
+# Local docs/tooling not needed at runtime
+docs
