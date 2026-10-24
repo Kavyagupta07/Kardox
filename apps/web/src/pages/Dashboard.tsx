@@ -118,37 +118,17 @@ export default function Dashboard() {
         </Card>
 
         <Card>
-          <CardHeader icon={<IconAlert className="h-4 w-4" />} title="Signals" subtitle="A few things worth noticing" />
-          <div className="space-y-3 p-5">
-            {dashboard.insights.length === 0 && <p className="text-sm text-ink-500">Nothing stands out. Add more data for richer signals.</p>}
-            {dashboard.insights.map((insight) => (
-              <div key={insight.id} className="rounded-xl border border-line bg-canvas/40 px-4 py-3">
-                <div className="flex items-center gap-2">
-                  <span
-                    className={cn(
-                      "h-2 w-2 rounded-full",
-                      insight.tone === "positive" && "bg-brand-400",
-                      insight.tone === "attention" && "bg-amber-400",
-                      insight.tone === "neutral" && "bg-sky-400",
-                    )}
-                  />
-                  <p className="text-sm font-medium text-ink-100">{insight.title}</p>
-                </div>
-                <p className="mt-1 text-xs leading-relaxed text-ink-400">{insight.detail}</p>
-              </div>
-            ))}
-            <div className="rounded-xl border border-line bg-canvas/40 px-4 py-3">
-              <p className="text-xs uppercase tracking-wide text-ink-500">Emergency buffer</p>
-              <p className={cn("tnum mt-1 text-lg font-semibold", bufferTone === "positive" ? "text-brand-300" : bufferTone === "negative" ? "text-amber-300" : "text-ink-100")}>
-                {formatMonths(m.emergencyBufferMonths)}
-              </p>
-              <p className="mt-0.5 text-xs text-ink-500">of essential expenses in liquid funds</p>
-            </div>
+          <CardHeader icon={<IconAlert className="h-4 w-4" />} title="Emergency buffer" subtitle="Signals are in the bell above" />
+          <div className="p-5">
+            <p className={cn("tnum text-3xl font-semibold", bufferTone === "positive" ? "text-brand-300" : bufferTone === "negative" ? "text-amber-300" : "text-ink-100")}>
+              {formatMonths(m.emergencyBufferMonths)}
+            </p>
+            <p className="mt-1 text-xs text-ink-500">of essential expenses in liquid funds</p>
           </div>
         </Card>
       </div>
 
-      <div className="grid gap-4 lg:grid-cols-2">
+      <div className="grid gap-4">
         <Card>
           <CardHeader
             icon={<IconTwin className="h-4 w-4" />}

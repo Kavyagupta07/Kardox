@@ -170,6 +170,20 @@ describe("chat assistant", () => {
     const res = await request(app).post("/api/v1/chat").set(auth).send({ message: "Should I take a loan for a 5 lakh car?" });
     expect(res.body.decision).toBeNull();
     expect(res.body.missingInputs.join(" ")).toMatch(/rate/i);
+    expect(res.body.confidence).toBeNull();
+  });
+
+  it("reports a lower confidence when inputs had to be assumed", async () => {
+    const { app } = freshApp();
+    const login = await request(app).post("/api/v1/dev/demo-login").send({});
+    const auth = { authorization: `Bearer ${login.body.token}` };
+
+    const stated = await request(app).post("/api/v1/chat").set(auth).send({ message: "Can I afford a 2 lakh bike?" });
+    const assumed = await request(app).post("/api/v1/chat").set(auth).send({ message: "Should I wait to buy a 2 lakh bike?" });
+
+    expect(stated.body.confidence.score).toBeGreaterThan(assumed.body.confidence.score);
+    expect(stated.body.confidence.level).toMatch(/high|medium|low/);
+    expect(stated.body.basedOn.length).toBeGreaterThan(0);
   });
 });
 
