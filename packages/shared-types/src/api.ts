@@ -119,10 +119,32 @@ export interface ChatRequest {
   context?: Record<string, unknown>;
 }
 
+export interface ConfidenceFactor {
+  label: string;
+  detail: string;
+  impact: "positive" | "negative" | "neutral";
+}
+
+/**
+ * How sure the engine is about an answer. This is a deterministic function of
+ * the financial twin and of which inputs were stated vs assumed - never a
+ * model's self-reported certainty.
+ */
+export interface ChatConfidence {
+  level: "high" | "medium" | "low";
+  /** 0..100 */
+  score: number;
+  factors: ConfidenceFactor[];
+}
+
 export interface ChatResponse {
   intent: ScenarioType | "profile_query" | "general" | "unsupported";
   reply: string;
   decision: DecisionResult | null;
   missingInputs: string[];
+  /** Null when no calculation was run (e.g. a general question). */
+  confidence: ChatConfidence | null;
+  /** Sections of the financial twin the answer was based on. */
+  basedOn: string[];
   isDemo: boolean;
 }

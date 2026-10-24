@@ -15,7 +15,7 @@ const Goals = lazy(() => import("./pages/Goals"));
 const AskAI = lazy(() => import("./pages/AskAI"));
 const Analyse = lazy(() => import("./pages/Analyse"));
 const History = lazy(() => import("./pages/History"));
-const Privacy = lazy(() => import("./pages/Privacy"));
+const Settings = lazy(() => import("./pages/Settings"));
 const NotFound = lazy(() => import("./pages/NotFound"));
 
 function PageFallback() {
@@ -44,7 +44,8 @@ export default function App() {
           <Route path="/app/ask" element={<AskAI />} />
           <Route path="/app/analyse" element={<Analyse />} />
           <Route path="/app/history" element={<History />} />
-          <Route path="/app/privacy" element={<Privacy />} />
+          <Route path="/app/settings" element={<Settings />} />
+          <Route path="/app/privacy" element={<Navigate to="/app/settings" replace />} />
         </Route>
 
         <Route path="/app/*" element={<Navigate to="/app" replace />} />

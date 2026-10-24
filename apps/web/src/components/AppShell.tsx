@@ -9,13 +9,14 @@ import {
   IconMenu,
   IconOverview,
   IconScale,
-  IconShield,
+  IconSettings,
   IconSparkles,
   IconTarget,
   IconTransactions,
   IconTwin,
 } from "./icons";
 import { Badge, Button, Spinner } from "./ui";
+import { NotificationsMenu } from "./NotificationsMenu";
 
 const NAV = [
   { to: "/app", label: "Overview", icon: IconOverview, end: true },
@@ -25,7 +26,6 @@ const NAV = [
   { to: "/app/ask", label: "Ask AI", icon: IconSparkles },
   { to: "/app/analyse", label: "Analyse", icon: IconScale },
   { to: "/app/history", label: "History", icon: IconHistory },
-  { to: "/app/privacy", label: "Profile & Privacy", icon: IconShield },
 ];
 
 const MOBILE_NAV = NAV.filter((n) => ["/app", "/app/ask", "/app/analyse", "/app/goals", "/app/twin"].includes(n.to));
@@ -145,6 +145,15 @@ export function AppShell() {
                 Demo workspace
               </Badge>
               {!user?.verified && <Badge tone="warning">Email unverified</Badge>}
+              <NotificationsMenu />
+              <NavLink
+                to="/app/settings"
+                className={({ isActive }) => cn("rounded-lg p-2 hover:bg-surface-2", isActive ? "text-brand-300" : "text-ink-300")}
+                aria-label="Settings"
+                title="Settings"
+              >
+                <IconSettings className="h-5 w-5" />
+              </NavLink>
             </div>
           </div>
         </header>

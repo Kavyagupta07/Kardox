@@ -7,7 +7,7 @@ import { formatDate } from "../lib/format";
 import { Alert, Badge, Button, Card, CardHeader, Field, Input, Modal, Select, SkeletonCard } from "../components/ui";
 import { IconDownload, IconShield, IconTrash } from "../components/icons";
 
-export default function Privacy() {
+export default function Settings() {
   const { user, refresh } = useAuth();
   const { push } = useToast();
   const consents = useAsync(() => api.privacy.consents(), []);
@@ -70,12 +70,12 @@ export default function Privacy() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-xl font-semibold tracking-tight text-ink-100">Profile & Privacy</h1>
-        <p className="mt-1 text-sm text-ink-400">Your data, your controls. Everything here is a product feature, not an afterthought.</p>
+        <h1 className="text-xl font-semibold tracking-tight text-ink-100">Settings</h1>
+        <p className="mt-1 text-sm text-ink-400">Edit your profile, and control your data and consents.</p>
       </div>
 
       <Card>
-        <CardHeader icon={<IconShield className="h-4 w-4" />} title="Your workspace" subtitle={user?.email} />
+        <CardHeader icon={<IconShield className="h-4 w-4" />} title="Edit profile" subtitle={user?.email} />
         <div className="grid gap-4 p-5 sm:grid-cols-2 sm:p-6">
           <Field label="Display name"><Input value={displayName} onChange={(e) => setDisplayName(e.target.value)} /></Field>
           <Field label="Communication tone" hint="Roast-style tones are opt-in and never shame you about debt or hardship.">

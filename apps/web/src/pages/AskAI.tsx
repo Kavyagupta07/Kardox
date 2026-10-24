@@ -1,10 +1,11 @@
 import { useRef, useState, type FormEvent } from "react";
-import type { ChatResponse, DecisionResult } from "@afi/shared-types";
+import type { ChatConfidence, ChatResponse, DecisionResult } from "@afi/shared-types";
 import { api } from "../lib/api";
 import { useToast } from "../state/toast";
 import { Badge, Card, Button, Spinner } from "../components/ui";
 import { ScenarioView } from "../components/ScenarioView";
 import { IconSparkles, IconSend } from "../components/icons";
+import { cn } from "../lib/format";
 
 interface Message {
   id: number;
@@ -12,6 +13,8 @@ interface Message {
   text: string;
   decision?: DecisionResult | null;
   missing?: string[];
+  confidence?: ChatConfidence | null;
+  basedOn?: string[];
 }
 
 const SUGGESTIONS = [
@@ -22,6 +25,54 @@ const SUGGESTIONS = [
 ];
 
 let counter = 0;
+
+const LEVEL_STYLE = {
+  high: { bar: "bg-brand-400", text: "text-brand-300", label: "High confidence" },
+  medium: { bar: "bg-amber-400", text: "text-amber-300", label: "Medium confidence" },
+  low: { bar: "bg-rose-400", text: "text-rose-300", label: "Low confidence" },
+} as const;
+
+function ConfidenceMeter({ confidence, basedOn }: { confidence: ChatConfidence; basedOn?: string[] }) {
+  const style = LEVEL_STYLE[confidence.level];
+  return (
+    <Card className="p-4 sm:p-5">
+      <div className="flex items-center justify-between gap-3">
+        <p className={cn("text-sm font-semibold", style.text)}>{style.label}</p>
+        <span className="tnum text-sm text-ink-300">{confidence.score}% sure</span>
+      </div>
+      <div
+        className="mt-2 h-2 overflow-hidden rounded-full bg-surface-2"
+        role="meter"
+        aria-valuemin={0}
+        aria-valuemax={100}
+        aria-valuenow={confidence.score}
+        aria-label="Confidence"
+      >
+        <div className={cn("h-full rounded-full transition-all", style.bar)} style={{ width: `${confidence.score}%` }} />
+      </div>
+      <ul className="mt-3 space-y-1.5">
+        {confidence.factors.map((f) => (
+          <li key={f.label} className="flex items-start gap-2 text-xs text-ink-400">
+            <span
+              className={cn(
+                "mt-1 h-1.5 w-1.5 shrink-0 rounded-full",
+                f.impact === "positive" ? "bg-brand-400" : f.impact === "negative" ? "bg-amber-400" : "bg-ink-500",
+              )}
+            />
+            <span>
+              <span className="text-ink-200">{f.label}.</span> {f.detail}
+            </span>
+          </li>
+        ))}
+      </ul>
+      {basedOn && basedOn.length > 0 && (
+        <p className="mt-3 border-t border-line pt-3 text-xs text-ink-500">
+          Based on your financial twin: <span className="text-ink-300">{basedOn.join(", ")}</span>
+        </p>
+      )}
+    </Card>
+  );
+}
 
 export default function AskAI() {
   const { push } = useToast();
@@ -44,7 +95,7 @@ export default function AskAI() {
     setSending(true);
     try {
       const res: ChatResponse = await api.chat.send(trimmed);
-      setMessages((m) => [...m, { id: ++counter, role: "assistant", text: res.reply, decision: res.decision, missing: res.missingInputs }]);
+      setMessages((m) => [...m, { id: ++counter, role: "assistant", text: res.reply, decision: res.decision, missing: res.missingInputs, confidence: res.confidence, basedOn: res.basedOn }]);
     } catch {
       setMessages((m) => [...m, { id: ++counter, role: "assistant", text: "I couldn't reach the calculation service just now. Please try again." }]);
       push("error", "The assistant is unavailable right now.");
@@ -97,6 +148,11 @@ export default function AskAI() {
                     </ul>
                   )}
                 </div>
+                {m.confidence && (
+                  <div className="mt-3">
+                    <ConfidenceMeter confidence={m.confidence} basedOn={m.basedOn} />
+                  </div>
+                )}
                 {m.decision && (
                   <div className="mt-3">
                     <ScenarioView result={m.decision} />
