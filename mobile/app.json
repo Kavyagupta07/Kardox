@@ -1,0 +1,35 @@
+{
+  "expo": {
+    "name": "Kayvyas",
+    "slug": "kayvyas",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "automatic",
+    "ios": {
+      "supportsTablet": false,
+      "bundleIdentifier": "com.kardox.kayvyas"
+    },
+    "android": {
+      "adaptiveIcon": {
+        "backgroundColor": "#7A1E2E",
+        "foregroundImage": "./assets/android-icon-foreground.png",
+        "backgroundImage": "./assets/android-icon-background.png",
+        "monochromeImage": "./assets/android-icon-monochrome.png"
+      },
+      "predictiveBackGestureEnabled": false,
+      "package": "com.kardox.kayvyas"
+    },
+    "web": {
+      "favicon": "./assets/favicon.png"
+    },
+    "plugins": [
+      "expo-router",
+      "expo-font",
+      "expo-secure-store",
+      "expo-splash-screen"
+    ],
+    "scheme": "kayvyas",
+    "backgroundColor": "#FBF3EE"
+  }
+}
