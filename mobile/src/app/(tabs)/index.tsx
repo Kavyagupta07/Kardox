@@ -1,9 +1,12 @@
 import { router } from "expo-router";
+import { useState } from "react";
 import { Pressable, Text, View } from "react-native";
+import { PlanCard } from "@/components/PlanCard";
+import { QuickAdd } from "@/components/QuickAdd";
 import { Donut, Legend, type Slice } from "@/components/charts";
 import { Alert, AppBar, Badge, Card, EmptyState, ErrorState, Icon, IconTile, Progress, Screen, SectionHeader, Skeleton, T } from "@/components/ui";
 import { api } from "@/lib/api";
-import { formatCompactINR, formatDate, formatINR, formatMonths, formatPct, greeting, monthlyAmount } from "@/lib/format";
+import { formatCompactINR, formatDate, formatINR, formatMonths, formatPct, greeting, localDate, monthlyAmount } from "@/lib/format";
 import { useAsync } from "@/lib/useAsync";
 import { useAuth } from "@/state/auth";
 import { fonts, useTheme } from "@/theme";
@@ -11,9 +14,16 @@ import { fonts, useTheme } from "@/theme";
 export default function Dashboard() {
   const { c } = useTheme();
   const { user } = useAuth();
+  const [addOpen, setAddOpen] = useState(false);
+  const [added, setAdded] = useState<string | null>(null);
   const state = useAsync(async () => {
-    const [dashboard, profile] = await Promise.all([api.dashboard.get(), api.profile.get()]);
-    return { dashboard, profile };
+    const [dashboard, profile, plan] = await Promise.all([
+      api.dashboard.get(),
+      api.profile.get(),
+      // The plan is the hero, but the rest of the dashboard should still load if it fails.
+      api.plan.today(localDate()).catch(() => null),
+    ]);
+    return { dashboard, profile, plan };
   }, []);
 
   const name = user?.preferences?.displayName?.split(" ")[0] ?? "there";
@@ -42,7 +52,7 @@ export default function Dashboard() {
         <ErrorState error={state.error ?? new Error("Could not load your dashboard.")} onRetry={state.reload} />
       ) : (
         (() => {
-          const { dashboard, profile } = state.data;
+          const { dashboard, profile, plan } = state.data;
           const m = dashboard.metrics;
           const cats = new Map<string, number>();
           for (const e of profile.expenses) cats.set(e.category, (cats.get(e.category) ?? 0) + monthlyAmount(e.amount, e.frequency));
@@ -56,8 +66,26 @@ export default function Dashboard() {
             <>
               <View style={{ gap: 4 }}>
                 <Text style={{ fontFamily: fonts.serif, fontSize: 26, color: c.text }}>{greeting()},{"\n"}{name}</Text>
-                <T dim size={12}>Here's your financial snapshot for {monthLabel}</T>
+                <T dim size={12}>Here's your plan for today</T>
               </View>
+
+              {added ? <Alert tone="success">{added}</Alert> : null}
+              {plan ? (
+                <PlanCard data={plan} onAdd={() => setAddOpen(true)} />
+              ) : (
+                <Alert tone="warning" title="Today's plan is unavailable">Pull down to try again.</Alert>
+              )}
+
+              <Card onPress={() => router.push("/import")} style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
+                <IconTile icon="cloud-upload-outline" tint={c.brand} size={36} />
+                <View style={{ flex: 1 }}>
+                  <T weight="semi" size={13}>Import a bank statement</T>
+                  <T dim size={12}>Add a month of transactions from a CSV in one go.</T>
+                </View>
+                <Icon name="chevron-forward" size={18} color={c.textFaint} />
+              </Card>
+
+              <SectionHeader title={`Snapshot · ${monthLabel}`} />
 
               {dashboard.completeness < 0.5 && (
                 <Card onPress={() => router.push("/onboarding")} style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
@@ -160,9 +188,11 @@ export default function Dashboard() {
                     <View key={t.id} style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 10 }}>
                       <View style={{ flex: 1 }}>
                         <T size={13} weight="medium" numberOfLines={1}>{t.description}</T>
-                        <T size={11} faint>{t.category} · {formatDate(t.date)}</T>
+                        <T size={11} faint>{t.category} · {formatDate(t.occurredAt)}</T>
                       </View>
-                      <T size={13} weight="semi" color={t.amount > 0 ? c.positive : c.text}>{formatINR(t.amount, { sign: true })}</T>
+                      <T size={13} weight="semi" color={t.direction === "credit" ? c.positive : c.text}>
+                        {t.direction === "credit" ? "+" : "−"}{formatINR(t.amountMinor)}
+                      </T>
                     </View>
                   ))
                 )}
@@ -171,6 +201,15 @@ export default function Dashboard() {
           );
         })()
       )}
+      <QuickAdd
+        open={addOpen}
+        onClose={() => setAddOpen(false)}
+        onSaved={(t) => {
+          setAddOpen(false);
+          setAdded(`Added ${t.description} · ${formatINR(t.amountMinor)}`);
+          state.reload();
+        }}
+      />
     </Screen>
   );
 }

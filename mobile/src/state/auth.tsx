@@ -1,12 +1,12 @@
 import type { SessionUser } from "@afi/shared-types";
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
-import { api, ApiClientError, loadToken, setToken } from "@/lib/api";
+import { api, ApiClientError, loadToken, setToken, type SignupInput } from "@/lib/api";
 
 interface AuthValue {
   user: SessionUser | null;
   loading: boolean;
   login: (email: string, password: string) => Promise<void>;
-  signup: (input: { email: string; password: string; displayName: string; profileType: string }) => Promise<void>;
+  signup: (input: SignupInput) => Promise<void>;
   demoLogin: () => Promise<void>;
   logout: () => Promise<void>;
   refresh: () => Promise<void>;

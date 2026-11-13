@@ -1,11 +1,23 @@
 import type {
   AuthResponse,
   ChatResponse,
+  ConsentRequestResult,
   DashboardResponse,
+  DataConsent,
   DecisionResult,
   FinancialTwinResponse,
+  ImportBatch,
+  ImportResult,
+  LegalAcceptance,
+  LegalDocument,
+  LegalDocumentKind,
+  PlanSettings,
+  PlanSimulationResponse,
+  PlanTodayResponse,
   SessionUser,
   Transaction,
+  TransactionDirection,
+  TransactionTag,
   UserPreferences,
 } from "@afi/shared-types";
 import * as SecureStore from "expo-secure-store";
@@ -87,9 +99,28 @@ export interface TransactionsPage {
   totalPages: number;
 }
 
+export interface QuickAddInput {
+  occurredAt: string;
+  amountMinor: number;
+  direction: TransactionDirection;
+  description: string;
+  category: string;
+  tag: TransactionTag | null;
+  clientRef: string;
+}
+
+export interface SignupInput {
+  email: string;
+  password: string;
+  displayName: string;
+  profileType: string;
+  acceptedTermsVersion: string;
+  acceptedPrivacyNoticeVersion: string;
+}
+
 export const api = {
   auth: {
-    signup: (body: { email: string; password: string; displayName: string; profileType: string }) =>
+    signup: (body: SignupInput) =>
       request<AuthResponse>("/auth/signup", { method: "POST", body, auth: false }),
     login: (body: { email: string; password: string }) =>
       request<AuthResponse>("/auth/login", { method: "POST", body, auth: false }),
@@ -108,16 +139,45 @@ export const api = {
   },
   dashboard: { get: () => request<DashboardResponse>("/dashboard") },
   transactions: {
-    list: (p: { page?: number; pageSize?: number; category?: string } = {}) => {
+    list: (p: { page?: number; pageSize?: number; category?: string; importBatchId?: string } = {}) => {
       const q = new URLSearchParams();
       if (p.page) q.set("page", String(p.page));
       if (p.pageSize) q.set("pageSize", String(p.pageSize));
       if (p.category) q.set("category", p.category);
+      if (p.importBatchId) q.set("importBatchId", p.importBatchId);
       const qs = q.toString();
       return request<TransactionsPage>(`/transactions${qs ? `?${qs}` : ""}`);
     },
-    create: (body: { date: string; description: string; amount: number; currency: "INR"; category: string }) =>
-      request<Transaction>("/transactions", { method: "POST", body }),
+    create: (body: QuickAddInput) =>
+      request<{ transaction: Transaction; duplicate: boolean }>("/transactions", { method: "POST", body: { ...body, currency: "INR" } }),
+    update: (id: string, body: { category?: string; description?: string; tag?: TransactionTag | null; reviewStatus?: Transaction["reviewStatus"] }) =>
+      request<Transaction>(`/transactions/${id}`, { method: "PATCH", body }),
+    remove: (id: string) => request<void>(`/transactions/${id}`, { method: "DELETE" }),
+  },
+  plan: {
+    today: (date: string) => request<PlanTodayResponse>(`/plan/today?date=${date}`),
+    updateSettings: (body: PlanSettings) => request<PlanSettings>("/plan/settings", { method: "PUT", body }),
+    simulate: (body: { amountMinor: number; tag?: TransactionTag | null; date: string }) =>
+      request<PlanSimulationResponse>("/plan/simulate", { method: "POST", body }),
+  },
+  imports: {
+    list: () => request<{ batches: ImportBatch[] }>("/imports"),
+    csv: (body: { consentId: string; fileName: string; content: string; dryRun: boolean }) =>
+      request<ImportResult>("/imports/csv", { method: "POST", body }),
+    remove: (id: string) => request<{ removedTransactions: number }>(`/imports/${id}`, { method: "DELETE" }),
+  },
+  dataConsents: {
+    list: () => request<{ consents: DataConsent[] }>("/data-consents"),
+    create: () => request<ConsentRequestResult>("/data-consents", { method: "POST", body: {} }),
+    approve: (id: string) => request<DataConsent>(`/data-consents/${id}/approve`, { method: "POST", body: {} }),
+    reject: (id: string) => request<DataConsent>(`/data-consents/${id}/reject`, { method: "POST", body: {} }),
+    revoke: (id: string) => request<DataConsent>(`/data-consents/${id}/revoke`, { method: "POST", body: {} }),
+  },
+  legal: {
+    documents: () => request<{ documents: LegalDocument[] }>("/legal/documents", { auth: false }),
+    status: () => request<{ acceptances: LegalAcceptance[]; outdated: LegalDocumentKind[] }>("/legal/status"),
+    accept: (document: LegalDocumentKind, version: string) =>
+      request<LegalAcceptance>("/legal/accept", { method: "POST", body: { document, version } }),
   },
   decisions: {
     list: () => request<{ decisions: DecisionResult[] }>("/decisions"),
@@ -128,6 +188,6 @@ export const api = {
   privacy: {
     consents: () => request<{ consents: Array<{ id: string; purpose: string; grantedAt: string; revokedAt: string | null }> }>("/privacy/consents"),
     revoke: (id: string) => request<unknown>(`/privacy/consents/${id}/revoke`, { method: "POST" }),
-    deletionRequest: () => request<{ id: string; status: string; message: string }>("/privacy/deletion-request", { method: "POST", body: {} }),
+    deleteAccount: () => request<{ deleted: boolean }>("/privacy/account", { method: "DELETE", body: { confirm: "DELETE" } }),
   },
 };

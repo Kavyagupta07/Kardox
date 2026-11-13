@@ -10,6 +10,7 @@ function freshApp() {
 }
 
 const R = 100;
+const LEGAL = { acceptedTermsVersion: "2026-11-14", acceptedPrivacyNoticeVersion: "2026-11-14" };
 
 beforeEach(() => {
   clearRateLimits();
@@ -29,7 +30,7 @@ describe("auth flow", () => {
     const { app } = freshApp();
     const signup = await request(app)
       .post("/api/v1/auth/signup")
-      .send({ email: "Asha@Example.com", password: "supersecret1", displayName: "Asha", profileType: "salaried" });
+      .send({ email: "Asha@Example.com", password: "supersecret1", displayName: "Asha", profileType: "salaried", ...LEGAL });
 
     expect(signup.status).toBe(201);
     expect(signup.body.user.email).toBe("asha@example.com");
@@ -51,7 +52,7 @@ describe("auth flow", () => {
 
   it("rejects duplicate emails", async () => {
     const { app } = freshApp();
-    const body = { email: "dup@example.com", password: "supersecret1", displayName: "Dup", profileType: "student" };
+    const body = { email: "dup@example.com", password: "supersecret1", displayName: "Dup", profileType: "student", ...LEGAL };
     await request(app).post("/api/v1/auth/signup").send(body);
     const second = await request(app).post("/api/v1/auth/signup").send(body);
     expect(second.status).toBe(409);
@@ -62,7 +63,7 @@ describe("auth flow", () => {
     const { app } = freshApp();
     const res = await request(app)
       .post("/api/v1/auth/signup")
-      .send({ email: "weak@example.com", password: "short", displayName: "Weak", profileType: "other" });
+      .send({ email: "weak@example.com", password: "short", displayName: "Weak", profileType: "other", ...LEGAL });
     expect(res.status).toBe(422);
     expect(res.body.error.code).toBe("validation_error");
   });
@@ -79,7 +80,7 @@ describe("profile, dashboard and decisions", () => {
     const { app } = freshApp();
     const signup = await request(app)
       .post("/api/v1/auth/signup")
-      .send({ email: "p@example.com", password: "supersecret1", displayName: "P", profileType: "salaried" });
+      .send({ email: "p@example.com", password: "supersecret1", displayName: "P", profileType: "salaried", ...LEGAL });
     const token = signup.body.token as string;
     const auth = { authorization: `Bearer ${token}` };
 
@@ -141,7 +142,7 @@ describe("profile, dashboard and decisions", () => {
 
     const b = await request(app)
       .post("/api/v1/auth/signup")
-      .send({ email: "other@example.com", password: "supersecret1", displayName: "Other", profileType: "other" });
+      .send({ email: "other@example.com", password: "supersecret1", displayName: "Other", profileType: "other", ...LEGAL });
     const authB = { authorization: `Bearer ${b.body.token}` };
 
     const res = await request(app).get(`/api/v1/decisions/${decisionId}`).set(authB);

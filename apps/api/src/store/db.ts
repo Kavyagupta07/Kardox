@@ -3,12 +3,17 @@ import type {
   Asset,
   AuditLog,
   ConsentRecord,
+  DataConsent,
+  DailyPlan,
   DecisionResult,
   ExpenseItem,
   Goal,
   IncomeSource,
+  ImportBatch,
   InsurancePolicy,
   Investment,
+  LegalAcceptance,
+  PlanSettings,
   Liability,
   ScenarioType,
   Transaction,
@@ -64,6 +69,23 @@ export interface DeletionRequest {
   status: "pending" | "completed";
 }
 
+/**
+ * Restricted source-payload layer (brief section 3). The raw upload is kept
+ * only encrypted, never returned by any route and never logged, and is
+ * removed by the retention job after `retainUntil`.
+ */
+export interface SourcePayload {
+  id: string;
+  userId: string;
+  importBatchId: string;
+  createdAt: string;
+  retainUntil: string;
+  sizeBytes: number;
+  sha256: string;
+  /** AES-256-GCM: base64 iv.tag.ciphertext */
+  sealed: string;
+}
+
 export interface Db {
   version: number;
   users: User[];
@@ -77,6 +99,14 @@ export interface Db {
   decisions: Record<string, StoredDecision[]>;
   auditLogs: AuditLog[];
   deletionRequests: DeletionRequest[];
+  /** Brief CONS-3: three separate stores. `consents` = processing purposes. */
+  legalAcceptances: LegalAcceptance[];
+  dataConsents: DataConsent[];
+  importBatches: ImportBatch[];
+  sourcePayloads: SourcePayload[];
+  /** Derived layer: last computed plan per date (evidence trail, recomputable). */
+  planSnapshots: Record<string, DailyPlan[]>;
+  planSettings: Record<string, PlanSettings>;
 }
 
 export function emptyProfile(): ProfileData {
@@ -96,9 +126,11 @@ export function emptyProfile(): ProfileData {
   };
 }
 
+export const DB_VERSION = 2;
+
 export function createEmptyDb(): Db {
   return {
-    version: 1,
+    version: DB_VERSION,
     users: [],
     credentials: [],
     sessions: [],
@@ -110,5 +142,11 @@ export function createEmptyDb(): Db {
     decisions: {},
     auditLogs: [],
     deletionRequests: [],
+    legalAcceptances: [],
+    dataConsents: [],
+    importBatches: [],
+    sourcePayloads: [],
+    planSnapshots: {},
+    planSettings: {},
   };
 }

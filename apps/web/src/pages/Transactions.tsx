@@ -81,7 +81,7 @@ export default function Transactions() {
                 <tbody>
                   {list.data.items.map((t) => (
                     <tr key={t.id} className="table-row text-sm">
-                      <td className="whitespace-nowrap px-3 py-3 text-ink-400">{formatDate(t.date)}</td>
+                      <td className="whitespace-nowrap px-3 py-3 text-ink-400">{formatDate(t.occurredAt)}</td>
                       <td className="px-3 py-3">
                         <span className="text-ink-100">{t.description}</span>
                         {t.reviewStatus === "corrected" && <span className="ml-2 text-[10px] uppercase text-brand-300">corrected</span>}
@@ -97,8 +97,8 @@ export default function Transactions() {
                           {cats.map((c) => <option key={c} value={c} className="bg-surface">{c}</option>)}
                         </Select>
                       </td>
-                      <td className={cn("tnum whitespace-nowrap px-3 py-3 text-right font-medium", t.category === "Income" ? "text-brand-300" : "text-ink-100")}>
-                        {formatINR(t.amount)}
+                      <td className={cn("tnum whitespace-nowrap px-3 py-3 text-right font-medium", t.direction === "credit" ? "text-brand-300" : "text-ink-100")}>
+                        {t.direction === "credit" ? "+" : "−"}{formatINR(t.amountMinor)}
                       </td>
                       <td className="px-3 py-3 text-right">
                         <button
@@ -169,7 +169,7 @@ function AddTransactionModal({
     setSaving(true);
     setError(null);
     try {
-      await api.transactions.create({ date, description: description.trim(), amount: toPaise(amount), currency: "INR", category });
+      await api.transactions.create({ occurredAt: date, description: description.trim(), amountMinor: toPaise(amount), direction: category === "Income" ? "credit" : "debit", currency: "INR", category });
       setDescription("");
       setAmount("");
       onSaved();

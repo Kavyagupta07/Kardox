@@ -1,18 +1,19 @@
 import type { Transaction } from "@afi/shared-types";
+import { router } from "expo-router";
 import { useMemo, useState } from "react";
-import { Modal, Pressable, ScrollView, TextInput, View } from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { Alert, AppBar, Button, Card, Chip, ChipRow, EmptyState, ErrorState, Field, Icon, MoneyField, PageTitle, Screen, Skeleton, T } from "@/components/ui";
+import { Alert as RNAlert, Pressable, ScrollView, TextInput, View } from "react-native";
+import { QuickAdd } from "@/components/QuickAdd";
+import { Alert, AppBar, Badge, Button, Card, Chip, ChipRow, EmptyState, ErrorState, Icon, PageTitle, Screen, Skeleton, T } from "@/components/ui";
 import { api, type TransactionsPage } from "@/lib/api";
-import { formatINR, formatShortDate, monthLabel, toPaise } from "@/lib/format";
+import { formatINR, formatShortDate, monthLabel } from "@/lib/format";
 import { useAsync } from "@/lib/useAsync";
 import { fonts, useTheme } from "@/theme";
 
-type Filter = "All" | "Expenses" | "Income" | "Transfers";
-const FILTERS: Filter[] = ["All", "Expenses", "Income", "Transfers"];
-const CATEGORIES = ["Food", "Shopping", "Transport", "Housing", "Utilities", "Lifestyle", "Subscriptions", "Health", "Education", "Income", "Other"];
+type Filter = "All" | "Spent" | "Received" | "Saved" | "One-offs" | "Review";
+const FILTERS: Filter[] = ["All", "Spent", "Received", "Saved", "One-offs", "Review"];
 
-const isTransfer = (t: Transaction) => /transfer/i.test(t.category);
+const isSaving = (t: Transaction) => t.direction === "debit" && t.category.toLowerCase() === "savings";
+const isTransfer = (t: Transaction) => t.category.toLowerCase() === "transfer";
 
 export default function Transactions() {
   const { c } = useTheme();
@@ -24,6 +25,7 @@ export default function Transactions() {
   const [month, setMonth] = useState<string | null>(null);
   const [query, setQuery] = useState("");
   const [addOpen, setAddOpen] = useState(false);
+  const [notice, setNotice] = useState<string | null>(null);
 
   const first = useAsync<TransactionsPage>(async () => {
     const res = await api.transactions.list({ page: 1, pageSize: 100 });
@@ -34,15 +36,17 @@ export default function Transactions() {
   }, []);
 
   const all = useMemo(() => [...(first.data?.items ?? []), ...extra], [first.data, extra]);
-  const months = useMemo(() => [...new Set(all.map((t) => monthLabel(t.date)))], [all]);
+  const months = useMemo(() => [...new Set(all.map((t) => monthLabel(t.occurredAt)))], [all]);
 
   const list = useMemo(() => {
     const q = query.trim().toLowerCase();
     return all.filter((t) => {
-      if (month && monthLabel(t.date) !== month) return false;
-      if (filter === "Expenses" && !(t.amount < 0 && !isTransfer(t))) return false;
-      if (filter === "Income" && !(t.amount > 0 && !isTransfer(t))) return false;
-      if (filter === "Transfers" && !isTransfer(t)) return false;
+      if (month && monthLabel(t.occurredAt) !== month) return false;
+      if (filter === "Spent" && !(t.direction === "debit" && !isSaving(t) && !isTransfer(t))) return false;
+      if (filter === "Received" && !(t.direction === "credit" && !isTransfer(t))) return false;
+      if (filter === "Saved" && !isSaving(t)) return false;
+      if (filter === "One-offs" && !t.tag) return false;
+      if (filter === "Review" && t.reviewStatus !== "needs_review") return false;
       if (q && !`${t.description} ${t.category}`.toLowerCase().includes(q)) return false;
       return true;
     });
@@ -63,18 +67,63 @@ export default function Transactions() {
     }
   };
 
+  const openActions = (t: Transaction) =>
+    RNAlert.alert(t.description, `${t.direction === "credit" ? "+" : "−"}${formatINR(t.amountMinor)} · ${formatShortDate(t.occurredAt)}${t.source === "csv" ? " · imported" : ""}`, [
+      ...(t.reviewStatus === "needs_review"
+        ? [{ text: "Not a duplicate", onPress: () => void markReviewed(t) }]
+        : []),
+      ...(t.direction === "debit" && !isSaving(t)
+        ? [{ text: t.tag ? "Mark as everyday" : "Mark as one-off", onPress: () => void retag(t) }]
+        : []),
+      { text: "Delete", style: "destructive" as const, onPress: () => void remove(t) },
+      { text: "Cancel", style: "cancel" as const },
+    ]);
+
+  const markReviewed = async (t: Transaction) => {
+    try {
+      await api.transactions.update(t.id, { reviewStatus: "confirmed" });
+      first.reload();
+    } catch {
+      setNotice("Could not update the transaction.");
+    }
+  };
+
+  const retag = async (t: Transaction) => {
+    try {
+      await api.transactions.update(t.id, { tag: t.tag ? null : "other" });
+      first.reload();
+    } catch {
+      setNotice("Could not update the transaction.");
+    }
+  };
+
+  const remove = async (t: Transaction) => {
+    try {
+      await api.transactions.remove(t.id);
+      setNotice(`Deleted ${t.description}.`);
+      first.reload();
+    } catch {
+      setNotice("Could not delete the transaction.");
+    }
+  };
+
   const tileColor = (name: string) => c.chart[[...name].reduce((a, ch) => a + ch.charCodeAt(0), 0) % c.chart.length]!;
 
   return (
     <Screen onRefresh={first.reload} refreshing={first.loading && !!first.data}>
       <AppBar />
-      <View style={{ flexDirection: "row", alignItems: "flex-end", justifyContent: "space-between" }}>
-        <View style={{ flex: 1 }}><PageTitle title="Transactions" subtitle="All your financial activity in one place." /></View>
+      <View style={{ flexDirection: "row", alignItems: "flex-end", justifyContent: "space-between", gap: 8 }}>
+        <View style={{ flex: 1 }}><PageTitle title="Transactions" subtitle="Credits, debits and savings." /></View>
+        <Pressable onPress={() => router.push("/import")} accessibilityLabel="Import a statement" style={{ borderColor: c.border, borderWidth: 1, borderRadius: 999, padding: 9 }}>
+          <Icon name="cloud-upload-outline" size={18} color={c.brand} />
+        </Pressable>
         <Pressable onPress={() => setAddOpen(true)} style={{ backgroundColor: c.brand, borderRadius: 999, paddingHorizontal: 14, paddingVertical: 9, flexDirection: "row", gap: 6, alignItems: "center" }}>
           <Icon name="add" size={16} color="#fff" />
           <T size={13} weight="semi" color="#fff">Add</T>
         </Pressable>
       </View>
+
+      {notice ? <Alert tone="info">{notice}</Alert> : null}
 
       <View style={{ flexDirection: "row", alignItems: "center", gap: 8, backgroundColor: c.surface, borderRadius: 12, borderWidth: 1, borderColor: c.border, paddingHorizontal: 12 }}>
         <Icon name="search-outline" size={18} color={c.textFaint} />
@@ -96,87 +145,51 @@ export default function Transactions() {
       ) : first.error ? (
         <ErrorState error={first.error} onRetry={first.reload} />
       ) : list.length === 0 ? (
-        <EmptyState icon="swap-vertical-outline" title="No transactions" hint={all.length ? "Nothing matches these filters." : "Add your first expense or income entry."} />
+        <>
+          <EmptyState icon="swap-vertical-outline" title="No transactions" hint={all.length ? "Nothing matches these filters." : "Add your first entry, or import a CSV statement."} />
+          {all.length === 0 && <Button label="Import a statement" variant="secondary" icon="cloud-upload-outline" onPress={() => router.push("/import")} />}
+        </>
       ) : (
         <Card style={{ paddingVertical: 4 }}>
           {list.map((t, i) => (
-            <View key={t.id} style={{ flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 12, borderTopWidth: i ? 1 : 0, borderTopColor: c.border }}>
+            <Pressable
+              key={t.id}
+              onPress={() => openActions(t)}
+              accessibilityRole="button"
+              accessibilityHint="Opens actions for this transaction"
+              style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 12, borderTopWidth: i ? 1 : 0, borderTopColor: c.border, opacity: pressed ? 0.6 : 1 })}
+            >
               <View style={{ width: 38, height: 38, borderRadius: 11, backgroundColor: tileColor(t.description) + "26", alignItems: "center", justifyContent: "center" }}>
                 <T weight="semi" color={tileColor(t.description)}>{t.description.charAt(0).toUpperCase()}</T>
               </View>
-              <View style={{ flex: 1 }}>
+              <View style={{ flex: 1, gap: 3 }}>
                 <T size={14} weight="medium" numberOfLines={1}>{t.description}</T>
-                <T size={11} faint>{formatShortDate(t.date)} · {t.category}</T>
+                <View style={{ flexDirection: "row", gap: 6, alignItems: "center", flexWrap: "wrap" }}>
+                  <T size={11} faint>{formatShortDate(t.occurredAt)} · {t.category}</T>
+                  {t.tag ? <Badge tone="warning">{t.tag}</Badge> : null}
+                  {t.source === "csv" ? <Badge>CSV</Badge> : null}
+                  {t.reviewStatus === "needs_review" ? <Badge tone="danger">possible duplicate</Badge> : null}
+                </View>
               </View>
-              <T size={14} weight="semi" color={t.amount > 0 ? c.positive : c.text}>{formatINR(t.amount, { sign: true })}</T>
-            </View>
+              <T size={14} weight="semi" color={t.direction === "credit" ? c.positive : isSaving(t) ? c.brand : c.text}>
+                {t.direction === "credit" ? "+" : "−"}{formatINR(t.amountMinor)}
+              </T>
+            </Pressable>
           ))}
         </Card>
       )}
 
       {page < totalPages && <Button label="Load older transactions" variant="secondary" loading={loadingMore} onPress={loadMore} />}
 
-      <AddTransaction open={addOpen} onClose={() => setAddOpen(false)} onSaved={() => { setAddOpen(false); first.reload(); }} />
+      <QuickAdd
+        open={addOpen}
+        onClose={() => setAddOpen(false)}
+        onSaved={(t) => {
+          setAddOpen(false);
+          setNotice(`Added ${t.description} · ${formatINR(t.amountMinor)}.`);
+          first.reload();
+        }}
+      />
     </Screen>
-  );
-}
-
-function AddTransaction({ open, onClose, onSaved }: { open: boolean; onClose: () => void; onSaved: () => void }) {
-  const { c } = useTheme();
-  const insets = useSafeAreaInsets();
-  const [kind, setKind] = useState<"expense" | "income">("expense");
-  const [desc, setDesc] = useState("");
-  const [amount, setAmount] = useState("");
-  const [category, setCategory] = useState("Food");
-  const [date, setDate] = useState(new Date().toISOString().slice(0, 10));
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-
-  const save = async () => {
-    if (!desc.trim() || !amount) return setError("Add a description and an amount.");
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return setError("Use the date format YYYY-MM-DD.");
-    setBusy(true);
-    setError(null);
-    try {
-      const paise = toPaise(amount);
-      await api.transactions.create({ date, description: desc.trim(), amount: kind === "expense" ? -paise : paise, currency: "INR", category: kind === "income" ? "Income" : category });
-      setDesc("");
-      setAmount("");
-      onSaved();
-    } catch (e) {
-      setError(e instanceof Error ? e.message : "Could not save.");
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  return (
-    <Modal visible={open} animationType="slide" transparent onRequestClose={onClose}>
-      <View style={{ flex: 1, justifyContent: "flex-end", backgroundColor: "#0008" }}>
-        <View style={{ backgroundColor: c.bg, borderTopLeftRadius: 24, borderTopRightRadius: 24, padding: 20, paddingBottom: insets.bottom + 20, gap: 14, maxHeight: "90%" }}>
-          <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
-            <T serif size={22}>Add transaction</T>
-            <Pressable onPress={onClose} hitSlop={10}><Icon name="close" size={22} /></Pressable>
-          </View>
-          <ScrollView contentContainerStyle={{ gap: 14 }} keyboardShouldPersistTaps="handled">
-            {error ? <Alert tone="danger">{error}</Alert> : null}
-            <ChipRow>
-              <Chip label="Expense" active={kind === "expense"} onPress={() => setKind("expense")} />
-              <Chip label="Income" active={kind === "income"} onPress={() => setKind("income")} />
-            </ChipRow>
-            <Field label="Description" value={desc} onChangeText={setDesc} placeholder="Zomato" />
-            <MoneyField label="Amount" value={amount} onChange={setAmount} />
-            <Field label="Date" value={date} onChangeText={setDate} placeholder="YYYY-MM-DD" autoCapitalize="none" />
-            {kind === "expense" && (
-              <View style={{ gap: 6 }}>
-                <T size={12} weight="medium" dim>Category</T>
-                <ChipRow>{CATEGORIES.filter((x) => x !== "Income").map((x) => <Chip key={x} label={x} active={category === x} onPress={() => setCategory(x)} />)}</ChipRow>
-              </View>
-            )}
-            <Button label="Save" loading={busy} onPress={save} />
-          </ScrollView>
-        </View>
-      </View>
-    </Modal>
   );
 }

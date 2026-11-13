@@ -13,6 +13,7 @@
   },
   "dependencies": {
     "@afi/financial-engine": "*",
+    "@afi/plan-engine": "*",
     "@afi/scenario-engine": "*",
     "@afi/shared-types": "*",
     "@afi/validation": "*",

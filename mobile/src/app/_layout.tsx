@@ -44,7 +44,11 @@ function Navigator() {
           <Stack.Screen name="settings" />
           <Stack.Screen name="privacy" />
           <Stack.Screen name="help" />
+          <Stack.Screen name="plan" />
+          <Stack.Screen name="import" />
+          <Stack.Screen name="consents" />
         </Stack.Protected>
+        <Stack.Screen name="legal" options={{ presentation: "modal" }} />
       </Stack>
     </>
   );

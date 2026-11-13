@@ -57,12 +57,14 @@ Press `r` in the Expo terminal to reload, `a` for an Android emulator, Ctrl+C to
 
 ## 6. What to try
 
-1. On the login screen tap **Use demo account (dev only)** for sample data, or sign up and complete onboarding to see the empty states.
-2. Dashboard: net worth, attention items, spending donut, goals. Tap the bell and the ⋯ icon.
-3. Analyze: run each tool and check the result cards.
-4. Transactions: search, filters, month chips, **Add**.
-5. Ask AI: try "Can I afford a 2 lakh bike?", then Show Me Why.
-6. ⋯ menu: Financial Twin, Goals, History, Mode (Calm or Roast), Settings (light, dark, system theme), Security & Privacy, Sign Out.
+1. On the login screen tap **Use demo account (dev only)** for sample data, or sign up (accept the Terms and the Privacy Notice separately) and complete onboarding.
+2. Dashboard: **Safe to spend today** is at the top. Tap **Quick add** to record spending, income or savings (mark one-offs such as medical or trip). Tap **How?** for the full calculation, "Why did my limit change?", the savings target and **Can I afford…?**.
+3. Import: ⋯ → Import statement (or the upload icon on Transactions). Approve the statement-import consent, pick a CSV (try `docs/samples/sample-statement.csv`), check the preview, import. Import the same file again: nothing is added.
+4. ⋯ → Data consents: see the consent history and revoke it. Importing is then blocked.
+5. Security & Privacy: notice versions you accepted, export, and **Delete account** (erases everything).
+6. Analyze: run each tool and check the result cards.
+7. Transactions: search, filters (Spent, Received, Saved, One-offs, Review), tap a row to retag or delete it.
+8. Ask AI: try "Can I afford a 2 lakh bike?", then Show Me Why.
 
 ## 7. Troubleshooting
 
@@ -84,6 +86,6 @@ npx eas-cli@latest build --platform ios   # needs an Apple developer account
 ## Known limitations
 
 - Google and Apple sign-in are placeholders; only email and password work.
-- Bank and card sync does not exist yet; details are entered manually.
+- There is no live bank or card sync (no Account Aggregator in V1). Data comes from manual entry or CSV import.
 - Roast Mode is saved and styled, but the server's reply wording does not change yet.
 - The Financial Health score is an on-device estimate.

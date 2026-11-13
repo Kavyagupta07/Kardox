@@ -35,13 +35,25 @@ export const accountSchema = z.object({
   asOf: isoDate,
 });
 
+export const transactionTag = z.enum(["emergency", "trip", "medical", "social", "other"]);
+
+/**
+ * Manual quick-add (brief DATA-2). The client never sets provenance; the
+ * ingestion layer adds source, dedupeKey and timestamps.
+ */
 export const transactionSchema = z.object({
-  date: isoDate,
+  occurredAt: isoDate,
+  amountMinor: positivePaise,
+  currency: currency.default("INR"),
+  direction: z.enum(["credit", "debit"]),
   description: z.string().trim().min(1).max(140),
-  amount: positivePaise,
-  currency,
   category: z.string().trim().min(1).max(60),
+  tag: transactionTag.nullable().default(null),
+  /** Client-generated idempotency key so a retried quick-add is not stored twice. */
+  clientRef: z.string().trim().min(8).max(64).regex(/^[A-Za-z0-9_-]+$/).optional(),
 });
+
+export type TransactionInput = z.infer<typeof transactionSchema>;
 
 export const assetSchema = z.object({
   type: z.enum(["cash", "deposit", "property", "vehicle", "gold", "other"]),

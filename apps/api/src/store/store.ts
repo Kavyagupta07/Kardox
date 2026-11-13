@@ -1,6 +1,7 @@
 import { mkdirSync, readFileSync, writeFileSync, existsSync } from "node:fs";
 import { dirname } from "node:path";
 import { createEmptyDb, type Db } from "./db.js";
+import { migrate } from "./migrate.js";
 
 /**
  * A deliberately simple, swappable persistence layer for the Phase 1
@@ -23,8 +24,7 @@ export class Store {
     try {
       if (existsSync(this.file)) {
         const raw = readFileSync(this.file, "utf8");
-        const parsed = JSON.parse(raw) as Db;
-        return { ...createEmptyDb(), ...parsed };
+        return migrate(JSON.parse(raw) as Partial<Db>);
       }
     } catch {
       // Corrupt or unreadable store: start clean rather than crash the API.
