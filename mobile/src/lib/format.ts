@@ -1,8 +1,28 @@
 import type { Paise } from "@afi/shared-types";
 
+/**
+ * Rupees to integer paise. Strings are parsed digit by digit so "0.29"
+ * becomes exactly 29, never 28.999... (brief DATA-1).
+ */
 export function toPaise(rupees: number | string): Paise {
-  const value = typeof rupees === "string" ? Number(rupees.replace(/[^0-9.\-]/g, "")) : rupees;
-  return Number.isFinite(value) ? Math.round(value * 100) : 0;
+  const raw = typeof rupees === "number" ? (Number.isFinite(rupees) ? rupees.toFixed(2) : "0") : rupees;
+  const cleaned = raw.replace(/[^0-9.\-]/g, "");
+  const m = /^(-?)(\d*)(?:\.(\d{0,2})\d*)?$/.exec(cleaned);
+  if (!m || (!m[2] && !m[3])) return 0;
+  const paise = Number(m[2] || "0") * 100 + Number((m[3] ?? "").padEnd(2, "0"));
+  return m[1] ? -paise : paise;
+}
+
+/** The device's local calendar date, YYYY-MM-DD. The plan is per local day. */
+export function localDate(offsetDays = 0): string {
+  const d = new Date();
+  d.setDate(d.getDate() + offsetDays);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}
+
+/** Random idempotency key for a quick-add, so a retried request is stored once. */
+export function clientRef(): string {
+  return `m${Date.now().toString(36)}${Math.random().toString(36).slice(2, 10)}`;
 }
 
 function group(n: number, decimals: boolean): string {

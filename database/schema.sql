@@ -213,22 +213,136 @@ CREATE TABLE goals (
 
 CREATE INDEX goals_user_idx ON goals (user_id);
 
-CREATE TABLE transactions (
-  id            TEXT PRIMARY KEY,
-  user_id       TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-  occurred_on   DATE NOT NULL,
-  description   TEXT NOT NULL,
-  amount        BIGINT NOT NULL,                            -- paise, negative = outflow
-  currency      TEXT NOT NULL DEFAULT 'INR' CHECK (currency = 'INR'),
-  category      TEXT NOT NULL,
-  source        TEXT NOT NULL DEFAULT 'manual' CHECK (source IN ('manual','import','seed')),
-  review_status TEXT NOT NULL DEFAULT 'confirmed'
-                  CHECK (review_status IN ('confirmed','needs_review','corrected')),
-  created_at    TIMESTAMPTZ NOT NULL DEFAULT now()
+-- ---------------------------------------------------------------------------
+-- Data layers (Engineering Brief V1, section 3)
+--   1. source payloads   restricted, encrypted, retention-limited
+--   2. normalized records provider-independent, provenance kept
+--   3. derived           recomputable plans with their evidence trail
+-- Money is BIGINT paise everywhere (DATA-1). No REAL / DOUBLE / NUMERIC.
+-- ---------------------------------------------------------------------------
+
+-- Data-connection consent (CONS-1, CONS-3). Internal lifecycle, not the ReBIT
+-- definition; an AA adapter maps to its spec version. Every change is also
+-- recorded in data_consent_events.
+CREATE TABLE data_consents (
+  id              TEXT PRIMARY KEY,
+  user_id         TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  provider        TEXT NOT NULL CHECK (provider IN ('manual_csv','aa')),
+  consent_handle  TEXT,
+  artefact_ref    TEXT,
+  purpose         TEXT NOT NULL,
+  data_types      TEXT[] NOT NULL,
+  data_from       DATE NOT NULL,
+  data_to         DATE NOT NULL,
+  frequency       TEXT NOT NULL CHECK (frequency IN ('one_time','on_demand','periodic')),
+  recipient       TEXT NOT NULL,
+  status          TEXT NOT NULL CHECK (status IN ('pending','active','rejected','revoked','expired','failed')),
+  created_at      TIMESTAMPTZ NOT NULL DEFAULT now(),
+  valid_until     TIMESTAMPTZ NOT NULL,
+  activated_at    TIMESTAMPTZ,
+  revoked_at      TIMESTAMPTZ,
+  expired_at      TIMESTAMPTZ
 );
 
-CREATE INDEX transactions_user_date_idx ON transactions (user_id, occurred_on DESC);
+CREATE INDEX data_consents_user_idx ON data_consents (user_id, created_at DESC);
+
+CREATE TABLE data_consent_events (
+  id          BIGSERIAL PRIMARY KEY,
+  consent_id  TEXT NOT NULL REFERENCES data_consents(id) ON DELETE CASCADE,
+  user_id     TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  at          TIMESTAMPTZ NOT NULL DEFAULT now(),
+  type        TEXT NOT NULL CHECK (type IN ('requested','status_changed','fetch','fetch_denied')),
+  from_status TEXT,
+  to_status   TEXT,
+  ref         TEXT                                           -- batch id or reason code, never a payload
+);
+
+-- Terms and privacy notice acceptance, separate from data consent (CONS-3, PRIV-1).
+CREATE TABLE legal_acceptances (
+  id          TEXT PRIMARY KEY,
+  user_id     TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  document    TEXT NOT NULL CHECK (document IN ('terms','privacy_notice')),
+  version     TEXT NOT NULL,
+  accepted_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE INDEX legal_acceptances_user_idx ON legal_acceptances (user_id, document);
+
+CREATE TABLE import_batches (
+  id              TEXT PRIMARY KEY,
+  user_id         TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  source          TEXT NOT NULL CHECK (source IN ('csv','aa')),
+  file_name       TEXT NOT NULL,
+  consent_id      TEXT NOT NULL REFERENCES data_consents(id),
+  row_count       INTEGER NOT NULL,
+  imported_count  INTEGER NOT NULL,
+  duplicate_count INTEGER NOT NULL,
+  error_count     INTEGER NOT NULL,
+  status          TEXT NOT NULL CHECK (status IN ('completed','deleted')),
+  created_at      TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+-- Layer 1. In production this lives in a restricted schema/role: the app role
+-- may insert and delete, only a re-processing job may select. Sealed with a key
+-- from the secrets manager (SEC-1, SEC-4). Removed after retain_until (PRIV-3).
+CREATE TABLE source_payloads (
+  id              TEXT PRIMARY KEY,
+  user_id         TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  import_batch_id TEXT NOT NULL REFERENCES import_batches(id) ON DELETE CASCADE,
+  size_bytes      INTEGER NOT NULL,
+  sha256          TEXT NOT NULL,
+  sealed          BYTEA NOT NULL,                            -- AES-256-GCM iv|tag|ciphertext
+  created_at      TIMESTAMPTZ NOT NULL DEFAULT now(),
+  retain_until    TIMESTAMPTZ NOT NULL
+);
+
+CREATE INDEX source_payloads_retention_idx ON source_payloads (retain_until);
+
+-- Layer 2. The one normalized shape for manual, CSV and future AA data.
+CREATE TABLE transactions (
+  id                 TEXT PRIMARY KEY,
+  user_id            TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  account_id         TEXT REFERENCES accounts(id) ON DELETE SET NULL,
+  occurred_at        DATE NOT NULL,
+  amount_minor       BIGINT NOT NULL CHECK (amount_minor > 0),  -- paise; sign lives in direction
+  currency           TEXT NOT NULL DEFAULT 'INR' CHECK (currency = 'INR'),
+  direction          TEXT NOT NULL CHECK (direction IN ('credit','debit')),
+  description        TEXT NOT NULL,
+  category           TEXT NOT NULL,
+  tag                TEXT CHECK (tag IN ('emergency','trip','medical','social','other')),
+  source             TEXT NOT NULL CHECK (source IN ('manual','csv','aa','seed')),
+  source_ref         TEXT,
+  import_batch_id    TEXT REFERENCES import_batches(id) ON DELETE CASCADE,
+  dedupe_key         TEXT NOT NULL,
+  source_payload_ref TEXT REFERENCES source_payloads(id) ON DELETE SET NULL,
+  review_status      TEXT NOT NULL DEFAULT 'confirmed'
+                       CHECK (review_status IN ('confirmed','needs_review','corrected')),
+  created_at         TIMESTAMPTZ NOT NULL DEFAULT now(),
+  updated_at         TIMESTAMPTZ NOT NULL DEFAULT now(),
+  deleted_at         TIMESTAMPTZ,
+  UNIQUE (user_id, dedupe_key)                                  -- DATA-3
+);
+
+CREATE INDEX transactions_user_date_idx ON transactions (user_id, occurred_at DESC) WHERE deleted_at IS NULL;
+CREATE INDEX transactions_batch_idx ON transactions (import_batch_id);
 CREATE INDEX transactions_review_idx ON transactions (user_id) WHERE review_status = 'needs_review';
+
+-- Layer 3. Derived and recomputable; stored for "why did my limit change?".
+CREATE TABLE plan_settings (
+  user_id              TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+  savings_target_minor BIGINT NOT NULL DEFAULT 0 CHECK (savings_target_minor >= 0),
+  updated_at           TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE TABLE plan_snapshots (
+  user_id            TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  plan_date          DATE NOT NULL,
+  daily_limit_minor  BIGINT NOT NULL,
+  engine_version     TEXT NOT NULL,
+  plan               JSONB NOT NULL,                             -- full DailyPlan incl. trace
+  computed_at        TIMESTAMPTZ NOT NULL DEFAULT now(),
+  PRIMARY KEY (user_id, plan_date)
+);
 
 -- ---------------------------------------------------------------------------
 -- Decisions (explainable, reproducible analysis records)
@@ -297,6 +411,13 @@ ALTER TABLE transactions        ENABLE ROW LEVEL SECURITY;
 ALTER TABLE decisions           ENABLE ROW LEVEL SECURITY;
 ALTER TABLE consents            ENABLE ROW LEVEL SECURITY;
 ALTER TABLE deletion_requests   ENABLE ROW LEVEL SECURITY;
+ALTER TABLE data_consents       ENABLE ROW LEVEL SECURITY;
+ALTER TABLE data_consent_events ENABLE ROW LEVEL SECURITY;
+ALTER TABLE legal_acceptances   ENABLE ROW LEVEL SECURITY;
+ALTER TABLE import_batches      ENABLE ROW LEVEL SECURITY;
+ALTER TABLE source_payloads     ENABLE ROW LEVEL SECURITY;
+ALTER TABLE plan_settings       ENABLE ROW LEVEL SECURITY;
+ALTER TABLE plan_snapshots      ENABLE ROW LEVEL SECURITY;
 
 -- The API sets this per request/transaction:  SET LOCAL app.current_user_id = '<id>';
 -- Policies read it defensively (missing_ok = true) and deny when absent.
@@ -311,7 +432,9 @@ DECLARE
 BEGIN
   FOREACH t IN ARRAY ARRAY[
     'income_sources','expenses','accounts','assets','liabilities','investments',
-    'insurance_policies','goals','transactions','decisions','consents','deletion_requests'
+    'insurance_policies','goals','transactions','decisions','consents','deletion_requests',
+    'data_consents','data_consent_events','legal_acceptances','import_batches','source_payloads',
+    'plan_settings','plan_snapshots'
   ] LOOP
     EXECUTE format(
       'CREATE POLICY %I_owner ON %I USING (user_id = current_user_id()) WITH CHECK (user_id = current_user_id())',
@@ -350,5 +473,8 @@ COMMIT;
 --    solely in the client's hands.
 -- 3. decisions stores request/result JSONB verbatim alongside formula_version,
 --    which is what makes every past number reproducible and explainable.
--- 4. deletion_requests is a queue, not an immediate delete: erasure is verified,
---    honours legal retention duties, then cascades through the user_id FKs.
+-- 4. Account deletion (PRIV-2) deletes the users row; ON DELETE CASCADE removes
+--    every layer. audit_logs has no FK and keeps only opaque ids and actions.
+--    Exact legal retention (open decision D5) may require a delay queue.
+-- 5. Encryption at rest (SEC-1): enable storage encryption on the managed
+--    Postgres instance and file storage, and TLS-only connections.

@@ -30,7 +30,7 @@ export function buildSnapshot(store: Store, userId: string): FinancialSnapshot {
     investments: profile.investments,
     insurance: profile.insurance,
     goals: profile.goals,
-    transactions: db.transactions[userId] ?? [],
+    transactions: (db.transactions[userId] ?? []).filter((t) => !t.deletedAt),
   };
 }
 
@@ -81,7 +81,7 @@ export function applyProfileUpdate(
       investments: profile.investments,
       insurance: profile.insurance,
       goals: profile.goals,
-      transactions: db.transactions[userId] ?? [],
+      transactions: (db.transactions[userId] ?? []).filter((t) => !t.deletedAt),
     };
     profile.completeness = computeCompleteness(snapshot).completeness;
     profile.lastCalculatedAt = new Date().toISOString();

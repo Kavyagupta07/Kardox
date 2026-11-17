@@ -6,7 +6,7 @@ interface AuthContextValue {
   user: SessionUser | null;
   loading: boolean;
   login: (email: string, password: string) => Promise<void>;
-  signup: (input: { email: string; password: string; displayName: string; profileType: string }) => Promise<string | undefined>;
+  signup: (input: { email: string; password: string; displayName: string; profileType: string; acceptedTermsVersion: string; acceptedPrivacyNoticeVersion: string }) => Promise<string | undefined>;
   demoLogin: () => Promise<void>;
   logout: () => Promise<void>;
   refresh: () => Promise<void>;

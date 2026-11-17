@@ -86,8 +86,11 @@ export interface TransactionsPage {
 }
 
 export const api = {
+  legal: {
+    documents: () => request<{ documents: Array<{ kind: string; version: string; title: string }> }>("/legal/documents", { auth: false }),
+  },
   auth: {
-    signup: (body: { email: string; password: string; displayName: string; profileType: string }) =>
+    signup: (body: { email: string; password: string; displayName: string; profileType: string; acceptedTermsVersion: string; acceptedPrivacyNoticeVersion: string }) =>
       request<AuthResponse & { devVerificationToken?: string }>("/auth/signup", { method: "POST", body, auth: false }),
     login: (body: { email: string; password: string }) =>
       request<AuthResponse>("/auth/login", { method: "POST", body, auth: false }),
@@ -128,8 +131,8 @@ export const api = {
       return request<TransactionsPage>(`/transactions${qs ? `?${qs}` : ""}`);
     },
     categories: () => request<{ categories: string[] }>("/transactions/categories"),
-    create: (body: { date: string; description: string; amount: number; currency: "INR"; category: string }) =>
-      request<Transaction>("/transactions", { method: "POST", body }),
+    create: (body: { occurredAt: string; description: string; amountMinor: number; direction: "credit" | "debit"; currency: "INR"; category: string }) =>
+      request<{ transaction: Transaction; duplicate: boolean }>("/transactions", { method: "POST", body }),
     update: (id: string, body: { category?: string; description?: string; reviewStatus?: string }) =>
       request<Transaction>(`/transactions/${id}`, { method: "PATCH", body }),
     remove: (id: string) => request<void>(`/transactions/${id}`, { method: "DELETE" }),

@@ -13,6 +13,12 @@ export const signupSchema = z.object({
   password,
   displayName: z.string().trim().min(1, "Tell us what to call you").max(80),
   profileType,
+  /**
+   * Terms and the privacy notice are accepted separately and by version
+   * (brief CONS-3, PRIV-1). Data-connection consent is a different flow.
+   */
+  acceptedTermsVersion: z.string().min(1, "Please accept the Terms of Service").max(32),
+  acceptedPrivacyNoticeVersion: z.string().min(1, "Please read and accept the Privacy Notice").max(32),
 });
 
 export const loginSchema = z.object({

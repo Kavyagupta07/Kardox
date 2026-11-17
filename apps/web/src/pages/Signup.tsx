@@ -2,7 +2,7 @@ import { useState, type FormEvent } from "react";
 import { Link, Navigate, useNavigate } from "react-router-dom";
 import { useAuth } from "../state/auth";
 import { Alert, Button, Card, Field, Input, Select } from "../components/ui";
-import { ApiClientError } from "../lib/api";
+import { api, ApiClientError } from "../lib/api";
 
 const PROFILE_TYPES = [
   { value: "student", label: "Student" },
@@ -18,6 +18,8 @@ export default function Signup() {
   const navigate = useNavigate();
   const [form, setForm] = useState({ displayName: "", email: "", password: "", profileType: "salaried" });
   const [error, setError] = useState<string | null>(null);
+  const [acceptTerms, setAcceptTerms] = useState(false);
+  const [acceptPrivacy, setAcceptPrivacy] = useState(false);
   const [loading, setLoading] = useState(false);
 
   if (user) return <Navigate to="/app" replace />;
@@ -27,7 +29,13 @@ export default function Signup() {
     setError(null);
     setLoading(true);
     try {
-      const devToken = await signup(form);
+      const { documents } = await api.legal.documents();
+      const version = (kind: string) => documents.find((d) => d.kind === kind)?.version ?? "";
+      const devToken = await signup({
+        ...form,
+        acceptedTermsVersion: acceptTerms ? version("terms") : "",
+        acceptedPrivacyNoticeVersion: acceptPrivacy ? version("privacy_notice") : "",
+      });
       navigate("/verify", { state: { token: devToken } });
     } catch (err) {
       setError(err instanceof ApiClientError ? err.message : "Something went wrong.");
@@ -80,6 +88,14 @@ export default function Signup() {
                 ))}
               </Select>
             </Field>
+            <label className="flex items-start gap-2 text-sm text-ink-300">
+              <input type="checkbox" required checked={acceptTerms} onChange={(e) => setAcceptTerms(e.target.checked)} className="mt-1" />
+              <span>I agree to the Terms of Service.</span>
+            </label>
+            <label className="flex items-start gap-2 text-sm text-ink-300">
+              <input type="checkbox" required checked={acceptPrivacy} onChange={(e) => setAcceptPrivacy(e.target.checked)} className="mt-1" />
+              <span>I have read the Privacy Notice: what we collect, why, and for how long.</span>
+            </label>
             <Button type="submit" className="w-full" loading={loading}>
               Create account
             </Button>

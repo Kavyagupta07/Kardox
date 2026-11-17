@@ -2,7 +2,8 @@ import { router, useLocalSearchParams } from "expo-router";
 import { useState } from "react";
 import { KeyboardAvoidingView, Platform, Pressable, View } from "react-native";
 import { Alert, BackBar, Button, Chip, ChipRow, Field, Icon, Logo, Screen, T } from "@/components/ui";
-import { ApiClientError } from "@/lib/api";
+import { api, ApiClientError } from "@/lib/api";
+import { useAsync } from "@/lib/useAsync";
 import { useAuth } from "@/state/auth";
 import { fonts, useTheme } from "@/theme";
 import { Text } from "react-native";
@@ -25,7 +26,10 @@ export default function AuthScreen() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [profileType, setProfileType] = useState("salaried");
-  const [agree, setAgree] = useState(false);
+  const [agreeTerms, setAgreeTerms] = useState(false);
+  const [agreePrivacy, setAgreePrivacy] = useState(false);
+  const legal = useAsync(() => api.legal.documents(), []);
+  const version = (kind: string) => legal.data?.documents.find((d) => d.kind === kind)?.version;
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -37,12 +41,21 @@ export default function AuthScreen() {
     if (isSignup) {
       if (!name.trim()) return setError("Tell us your name.");
       if (password.length < 8) return setError("Use a password of at least 8 characters.");
-      if (!agree) return setError("Please accept the Terms of Service and Privacy Policy.");
+      if (!agreeTerms) return setError("Please accept the Terms of Service.");
+      if (!agreePrivacy) return setError("Please read and accept the Privacy Notice.");
+      if (!version("terms") || !version("privacy_notice")) return setError("Could not load the Terms and Privacy Notice. Check your connection and try again.");
     }
     setBusy(true);
     try {
       if (isSignup) {
-        await signup({ email: email.trim(), password, displayName: name.trim(), profileType });
+        await signup({
+          email: email.trim(),
+          password,
+          displayName: name.trim(),
+          profileType,
+          acceptedTermsVersion: version("terms")!,
+          acceptedPrivacyNoticeVersion: version("privacy_notice")!,
+        });
         router.replace("/onboarding");
       } else {
         await login(email.trim(), password);
@@ -112,10 +125,9 @@ export default function AuthScreen() {
                   ))}
                 </ChipRow>
               </View>
-              <Pressable onPress={() => setAgree((a) => !a)} style={{ flexDirection: "row", gap: 10, alignItems: "center" }}>
-                <Icon name={agree ? "checkbox" : "square-outline"} size={22} color={agree ? c.brand : c.textFaint} />
-                <T size={13} dim style={{ flex: 1 }}>I agree to the Terms of Service and Privacy Policy.</T>
-              </Pressable>
+              <Consent checked={agreeTerms} onToggle={() => setAgreeTerms((a) => !a)} label="I agree to the" link="Terms of Service" doc="terms" />
+              <Consent checked={agreePrivacy} onToggle={() => setAgreePrivacy((a) => !a)} label="I have read the" link="Privacy Notice" doc="privacy_notice" suffix=" (what we collect, why, and for how long)." />
+              <T size={11} faint>Connecting bank data needs a separate consent later. Accepting these does not give it.</T>
             </>
           )}
 
@@ -135,5 +147,23 @@ export default function AuthScreen() {
           {__DEV__ && <Button label="Use demo account (dev only)" variant="ghost" onPress={tryDemo} disabled={busy} />}
       </Screen>
     </KeyboardAvoidingView>
+  );
+}
+
+function Consent({ checked, onToggle, label, link, doc, suffix = "." }: { checked: boolean; onToggle: () => void; label: string; link: string; doc: "terms" | "privacy_notice"; suffix?: string }) {
+  const { c } = useTheme();
+  return (
+    <View style={{ flexDirection: "row", gap: 10, alignItems: "flex-start" }}>
+      <Pressable onPress={onToggle} hitSlop={8} accessibilityRole="checkbox" accessibilityState={{ checked }} accessibilityLabel={`${label} ${link}`}>
+        <Icon name={checked ? "checkbox" : "square-outline"} size={22} color={checked ? c.brand : c.textFaint} />
+      </Pressable>
+      <Text style={{ flex: 1, fontFamily: fonts.sans, fontSize: 13, color: c.textDim, lineHeight: 19 }}>
+        {label}{" "}
+        <Text onPress={() => router.push({ pathname: "/legal", params: { doc } })} style={{ color: c.brand, fontFamily: fonts.sansSemi }}>
+          {link}
+        </Text>
+        {suffix}
+      </Text>
+    </View>
   );
 }

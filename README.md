@@ -23,6 +23,17 @@ Every number the product shows carries a `formulaId` pointing at a versioned, de
 
 ---
 
+## Money & Maps V1 foundation
+
+The V1 brief (daily plan, consent readiness, compliance guardrails) is built mobile-first:
+
+- `packages/plan-engine`: deterministic safe-to-spend engine with a trace on every result. The model is in [docs/financial-models/daily-plan.md](docs/financial-models/daily-plan.md).
+- One ingestion path for manual quick-add and CSV import, with dedupe, provenance and an encrypted raw-payload store with retention.
+- Consent state machine behind a `FinancialDataProvider` interface (manual/CSV now, AA adapters later). Terms, privacy notice and data consent are kept separate.
+- Full account deletion across all three data layers.
+
+Requirement-by-requirement status: [docs/v1-requirements.md](docs/v1-requirements.md). Open founder decisions: [docs/decisions.md](docs/decisions.md).
+
 ## Repository layout
 
 ```
@@ -34,6 +45,7 @@ kardox/
 │  ├─ shared-types/        The data contract (money, domain, decision, api)
 │  ├─ financial-engine/    Pure deterministic metrics + formulas
 │  ├─ scenario-engine/     Pure scenario evaluation on top of the engine
+│  ├─ plan-engine/         Pure daily safe-to-spend plan + change explanation
 │  └─ validation/          Zod schemas for every API boundary
 ├─ database/
 │  └─ schema.sql           PostgreSQL DDL + RLS (the production target)

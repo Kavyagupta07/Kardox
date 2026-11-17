@@ -1,5 +1,7 @@
 import { Router } from "express";
+import { deleteAccountSchema } from "@afi/validation";
 import { asyncHandler } from "../lib/http.js";
+import { deleteAccount } from "../services/accountDeletion.js";
 import { newId } from "../lib/ids.js";
 import { audit } from "../services/audit.js";
 import { buildSnapshot, getProfile } from "../services/profile.js";
@@ -30,6 +32,14 @@ export function privacyRouter(
         snapshot: buildSnapshot(store, userId),
         transactions: db.transactions[userId] ?? [],
         decisions: db.decisions[userId] ?? [],
+        legalAcceptances: db.legalAcceptances.filter((a) => a.userId === userId),
+        dataConsents: db.dataConsents.filter((c) => c.userId === userId),
+        importBatches: db.importBatches.filter((b) => b.userId === userId),
+        planSettings: db.planSettings[userId] ?? null,
+        // Raw uploads are listed, not exported: they are the files you already have.
+        sourcePayloads: db.sourcePayloads
+          .filter((p) => p.userId === userId)
+          .map(({ id, importBatchId, createdAt, retainUntil, sizeBytes }) => ({ id, importBatchId, createdAt, retainUntil, sizeBytes })),
       });
     }),
   );
@@ -79,6 +89,18 @@ export function privacyRouter(
         message:
           "Your deletion request has been recorded. In this prototype it is logged and queued; a production system would verify identity, honour legal retention duties, then erase or anonymise your data and confirm.",
       });
+    }),
+  );
+
+  /** PRIV-2: real, immediate deletion across all three data layers. */
+  router.delete(
+    "/account",
+    asyncHandler(async (req, res) => {
+      deleteAccountSchema.parse(req.body ?? {});
+      const userId = req.userId!;
+      const summary = deleteAccount(store, userId);
+      audit(store, { actor: userId, action: "privacy.account_deleted", target: userId, requestId: req.requestId });
+      res.json({ deleted: true, summary });
     }),
   );
 

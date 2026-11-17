@@ -13,7 +13,9 @@ import type {
 import { computeCompleteness } from "@afi/financial-engine";
 import { hashPassword } from "../lib/crypto.js";
 import { newId } from "../lib/ids.js";
+import { PRIVACY_NOTICE, TERMS } from "../legal/documents.js";
 import { emptyProfile } from "../store/db.js";
+import { ingestTransactions } from "./ingestion.js";
 import type { Store } from "../store/store.js";
 
 export const DEMO_EMAIL = "demo@kardox.app";
@@ -97,32 +99,31 @@ export async function ensureDemoUser(
     { id: newId("goal"), userId, title: "New laptop", targetAmount: r(90_000), targetDate: monthsFromNow(3), priority: "medium", currentSaved: r(15_000) },
   ];
 
-  const transactionSeed: Array<[string, number, string, number]> = [
-    ["Swiggy order", 0, "Lifestyle", 640],
-    ["Metro card recharge", 1, "Transport", 500],
-    ["Salary credited", 2, "Income", 85_000],
-    ["Electricity bill", 3, "Utilities", 1_840],
-    ["BigBasket groceries", 4, "Food", 3_250],
-    ["Netflix subscription", 5, "Subscriptions", 649],
-    ["Petrol", 6, "Transport", 2_100],
-    ["Cult.fit membership", 7, "Health", 2_000],
-    ["Amazon order", 8, "Lifestyle", 1_299],
-    ["Rent paid", 9, "Housing", 22_000],
-    ["Zomato order", 10, "Lifestyle", 480],
-    ["Udemy course", 12, "Education", 1_199],
+  const transactionSeed: Array<[string, number, string, number, "credit" | "debit"]> = [
+    ["Swiggy order", 0, "Lifestyle", 640, "debit"],
+    ["Metro card recharge", 1, "Transport", 500, "debit"],
+    ["Salary credited", 2, "Income", 85_000, "credit"],
+    ["Electricity bill", 3, "Utilities", 1_840, "debit"],
+    ["BigBasket groceries", 4, "Food", 3_250, "debit"],
+    ["Netflix subscription", 5, "Subscriptions", 649, "debit"],
+    ["Petrol", 6, "Transport", 2_100, "debit"],
+    ["Cult.fit membership", 7, "Health", 2_000, "debit"],
+    ["Amazon order", 8, "Lifestyle", 1_299, "debit"],
+    ["Rent paid", 9, "Housing", 22_000, "debit"],
+    ["Zomato order", 10, "Lifestyle", 480, "debit"],
+    ["Udemy course", 12, "Education", 1_199, "debit"],
   ];
-
-  const transactions: Transaction[] = transactionSeed.map(([description, ago, category, rupees]) => ({
-    id: newId("txn"),
-    userId,
-    date: daysAgo(ago),
+  const seedRecords = transactionSeed.map(([description, ago, category, rupees, direction], i) => ({
+    occurredAt: daysAgo(ago),
+    amountMinor: r(rupees),
+    direction,
     description,
-    amount: r(rupees),
-    currency: "INR",
     category,
-    source: "seed",
-    reviewStatus: "confirmed" as const,
+    tag: null,
+    sourceRef: `seed-${i}`,
+    occurrence: 0,
   }));
+  const transactions: Transaction[] = [];
 
   const preferences: UserPreferences = {
     userId,
@@ -178,8 +179,14 @@ export async function ensureDemoUser(
     }).completeness;
 
     db.profiles[userId] = profile;
-    db.transactions[userId] = transactions;
+    db.planSettings[userId] = { savingsTargetMinor: r(15_000) };
+    db.legalAcceptances.push(
+      { id: newId("legal"), userId, document: "terms", version: TERMS.version, acceptedAt: now },
+      { id: newId("legal"), userId, document: "privacy_notice", version: PRIVACY_NOTICE.version, acceptedAt: now },
+    );
   });
+  // Seed data goes through the same ingestion path as every other source.
+  ingestTransactions(store, userId, seedRecords, { source: "seed" });
 
   return { userId, created: true };
 }

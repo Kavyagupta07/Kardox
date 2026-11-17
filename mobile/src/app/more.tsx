@@ -6,6 +6,8 @@ import { useAuth } from "@/state/auth";
 import { useTheme } from "@/theme";
 
 const ITEMS: Array<{ icon: IconName; title: string; hint: string; to: Href }> = [
+  { icon: "speedometer-outline", title: "Today's plan", hint: "Your daily limit and how it is calculated", to: "/plan" },
+  { icon: "cloud-upload-outline", title: "Import statement", hint: "Add transactions from a CSV bank statement", to: "/import" },
   { icon: "cube-outline", title: "Financial Twin", hint: "View and edit your complete financial profile", to: "/twin" },
   { icon: "flag-outline", title: "Goals", hint: "Manage your short and long-term goals", to: "/goals" },
   { icon: "time-outline", title: "History", hint: "View past insights and recommendations", to: "/history" },
@@ -13,6 +15,7 @@ const ITEMS: Array<{ icon: IconName; title: string; hint: string; to: Href }> = 
   { icon: "person-outline", title: "Profile", hint: "Edit your personal information", to: "/profile" },
   { icon: "settings-outline", title: "Settings", hint: "Preferences and app settings", to: "/settings" },
   { icon: "shield-outline", title: "Security & Privacy", hint: "Manage your data and permissions", to: "/privacy" },
+  { icon: "key-outline", title: "Data consents", hint: "What you allowed us to read, and revoke it", to: "/consents" },
   { icon: "help-circle-outline", title: "Help & Support", hint: "Get support or contact us", to: "/help" },
 ];
 

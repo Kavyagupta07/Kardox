@@ -6,6 +6,7 @@ import { ApiError } from "../lib/errors.js";
 import { asyncHandler } from "../lib/http.js";
 import { hashPassword, verifyPassword } from "../lib/crypto.js";
 import { newId } from "../lib/ids.js";
+import { LEGAL_DOCUMENTS } from "../legal/documents.js";
 import { audit } from "../services/audit.js";
 import {
   consumeEmailToken,
@@ -45,6 +46,12 @@ export function authRouter(store: Store): Router {
       if (db.users.some((u) => u.email === input.email)) {
         throw ApiError.conflict("An account with this email already exists.");
       }
+      if (
+        input.acceptedTermsVersion !== LEGAL_DOCUMENTS.terms.version ||
+        input.acceptedPrivacyNoticeVersion !== LEGAL_DOCUMENTS.privacy_notice.version
+      ) {
+        throw new ApiError(409, "notice_outdated", "The Terms or Privacy Notice changed. Please review them again.");
+      }
 
       const userId = newId("user");
       const passwordHash = await hashPassword(input.password);
@@ -79,11 +86,18 @@ export function authRouter(store: Store): Router {
             revokedAt: null,
           },
         );
+        // CONS-3 / PRIV-1: terms and privacy notice acceptance are separate records with versions.
+        d.legalAcceptances.push(
+          { id: newId("legal"), userId, document: "terms", version: input.acceptedTermsVersion, acceptedAt: now },
+          { id: newId("legal"), userId, document: "privacy_notice", version: input.acceptedPrivacyNoticeVersion, acceptedAt: now },
+        );
       });
 
       const verificationToken = createEmailToken(store, userId);
       const { token } = createSession(store, userId);
       audit(store, { actor: userId, action: "auth.signup", target: userId, requestId: req.requestId });
+      audit(store, { actor: userId, action: "legal.accept_terms", target: userId, requestId: req.requestId });
+      audit(store, { actor: userId, action: "legal.accept_privacy_notice", target: userId, requestId: req.requestId });
 
       res.status(201).json({
         token,
@@ -106,6 +120,7 @@ export function authRouter(store: Store): Router {
 
       // Constant-ish response shape regardless of which check fails.
       if (!user || !credential || !(await verifyPassword(input.password, credential.passwordHash))) {
+        if (user) audit(store, { actor: user.id, action: "auth.login", target: user.id, requestId: req.requestId, result: "denied" });
         throw new ApiError(401, "invalid_credentials", "Email or password is incorrect.");
       }
       if (user.status !== "active") {
@@ -164,7 +179,12 @@ export function authRouter(store: Store): Router {
     "/logout",
     asyncHandler(async (req, res) => {
       const token = bearer(req);
-      if (token) revokeSession(store, token);
+      if (token) {
+        const { resolveSession } = await import("../services/auth.js");
+        const userId = resolveSession(store, token);
+        revokeSession(store, token);
+        if (userId) audit(store, { actor: userId, action: "auth.logout", target: userId, requestId: req.requestId });
+      }
       res.json({ ok: true });
     }),
   );

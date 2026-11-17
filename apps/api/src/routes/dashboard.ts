@@ -122,7 +122,8 @@ export function dashboardRouter(
           : null;
 
       const recentTransactions = [...(store.read().transactions[req.userId!] ?? [])]
-        .sort((a, b) => (a.date < b.date ? 1 : -1))
+        .filter((t) => !t.deletedAt)
+        .sort((a, b) => (a.occurredAt < b.occurredAt ? 1 : -1))
         .slice(0, 6);
 
       const response: DashboardResponse = {

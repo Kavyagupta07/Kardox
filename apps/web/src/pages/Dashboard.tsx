@@ -178,10 +178,10 @@ export default function Dashboard() {
                       <span className="h-8 w-1 rounded-full" style={{ background: CHART_COLORS[Math.abs(t.description.length) % CHART_COLORS.length] }} />
                       <div className="min-w-0">
                         <p className="truncate text-sm text-ink-100">{t.description}</p>
-                        <p className="text-xs text-ink-500">{t.category} · {formatDate(t.date)}</p>
+                        <p className="text-xs text-ink-500">{t.category} · {formatDate(t.occurredAt)}</p>
                       </div>
                     </div>
-                    <span className="tnum shrink-0 text-sm font-medium text-ink-200">{formatINR(t.amount)}</span>
+                    <span className="tnum shrink-0 text-sm font-medium text-ink-200">{t.direction === "credit" ? "+" : "−"}{formatINR(t.amountMinor)}</span>
                   </li>
                 ))}
               </ul>

@@ -86,16 +86,49 @@ export interface Account {
   asOf: string;
 }
 
+export type TransactionDirection = "credit" | "debit";
+
+/**
+ * Exception tags mark one-off spending that should not silently erode the
+ * daily plan. See docs/financial-models/daily-plan.md, rule PE-EXC-1.
+ */
+export type TransactionTag = "emergency" | "trip" | "medical" | "social" | "other";
+
+export const TRANSACTION_TAGS: readonly TransactionTag[] = ["emergency", "trip", "medical", "social", "other"];
+
+/** Where a normalized record came from. "aa" is reserved for a future Account Aggregator adapter. */
+export type TransactionSource = "manual" | "csv" | "aa" | "seed";
+
+/**
+ * The single normalized transaction shape (brief section 3). Every source
+ * (manual quick-add, CSV import, a future AA adapter) produces exactly this.
+ * The plan engine never sees `source`; provenance is for tracing and deletion.
+ */
 export interface Transaction {
   id: string;
   userId: string;
-  date: string;
-  description: string;
-  amount: Paise;
+  accountId: string | null;
+  /** Calendar date of the transaction, YYYY-MM-DD. */
+  occurredAt: string;
+  /** Always a positive integer number of paise. Sign lives in `direction`. */
+  amountMinor: Paise;
   currency: CurrencyCode;
+  direction: TransactionDirection;
+  description: string;
   category: string;
-  source: "manual" | "import" | "seed";
+  tag: TransactionTag | null;
+  source: TransactionSource;
+  /** Source-specific reference: client idempotency key, CSV file name + row, provider txn id. */
+  sourceRef: string | null;
+  importBatchId: string | null;
+  /** Hash of stable fields; unique per user. Prevents duplicate ingestion. */
+  dedupeKey: string;
+  /** Pointer into the restricted source payload store, if any. */
+  sourcePayloadRef: string | null;
   reviewStatus: "confirmed" | "needs_review" | "corrected";
+  createdAt: string;
+  updatedAt: string;
+  deletedAt: string | null;
 }
 
 export interface Asset {
