@@ -600,7 +600,70 @@ describe("schema and migration (DATA-1)", () => {
     expect(salary).toMatchObject({ direction: "credit", amountMinor: 5_000_000, occurredAt: "2026-11-02", source: "seed" });
     expect(lunch).toMatchObject({ direction: "debit", amountMinor: 25_000 });
     expect(cab).toMatchObject({ direction: "debit", amountMinor: 30_000, source: "manual" });
-    expect(db.version).toBe(2);
+    expect(db.version).toBe(3);
     expect(db.dataConsents).toEqual([]);
+  });
+
+  it("backfills ids on profile items stored without one", () => {
+    const goal = { title: "Trip", targetAmount: 50_000 * R, targetDate: "2027-01-17", priority: "low", currentSaved: 0 };
+    const db = migrate({
+      version: 2,
+      profiles: {
+        u1: { goals: [goal, { ...goal, id: "goal_keep", userId: "u1" }], income: [{ label: "Salary" }] },
+      } as never,
+    });
+    const [fixed, kept] = db.profiles.u1!.goals;
+    expect(fixed!.id).toMatch(/^goal_/);
+    expect(fixed!.userId).toBe("u1");
+    expect(kept!.id).toBe("goal_keep");
+    expect(db.profiles.u1!.income[0]!.id).toMatch(/^inc_/);
+    expect(db.version).toBe(3);
+  });
+});
+
+describe("profile item ids", () => {
+  const goal = (title: string) => ({ title, targetAmount: 10_000 * R, targetDate: "2027-06-01", priority: "medium", currentSaved: 0 });
+
+  it("assigns a unique id and userId to every saved item, and keeps echoed ids stable", async () => {
+    const { app } = freshApp();
+    const { auth, userId } = await signup(app, "ids@example.com");
+
+    const saved = await request(app).put("/api/v1/financial-profile").set(auth).send({
+      goals: [goal("A"), goal("B")],
+      income: [{ label: "Salary", type: "salary", amount: 80_000 * R, frequency: "monthly", variability: "fixed", asOf: "2026-10-01" }],
+    });
+    expect(saved.status).toBe(200);
+
+    const first = (await request(app).get("/api/v1/financial-profile").set(auth)).body;
+    const goals = first.goals as Array<{ id: string; userId: string; title: string }>;
+    expect(goals).toHaveLength(2);
+    for (const g of goals) {
+      expect(g.id).toMatch(/^goal_/);
+      expect(g.userId).toBe(userId);
+    }
+    expect(new Set(goals.map((g) => g.id)).size).toBe(2);
+    expect(first.income[0].id).toMatch(/^inc_/);
+
+    // Deleting "A" by sending back the rest keeps "B"'s id.
+    const b = goals.find((g) => g.title === "B")!;
+    await request(app).put("/api/v1/financial-profile").set(auth).send({ goals: [{ ...goal("B"), id: b.id }] });
+    const after = (await request(app).get("/api/v1/financial-profile").set(auth)).body;
+    expect(after.goals.map((g: { id: string }) => g.id)).toEqual([b.id]);
+  });
+
+  it("does not honour ids the server did not issue to this user", async () => {
+    const { app } = freshApp();
+    const { auth } = await signup(app, "forge@example.com");
+    await request(app).put("/api/v1/financial-profile").set(auth).send({ goals: [goal("A")] });
+    const existing = (await request(app).get("/api/v1/financial-profile").set(auth)).body.goals[0].id as string;
+
+    await request(app).put("/api/v1/financial-profile").set(auth).send({
+      goals: [{ ...goal("X"), id: "goal_forged" }, { ...goal("A"), id: existing }, { ...goal("A2"), id: existing }],
+    });
+    const ids = (await request(app).get("/api/v1/financial-profile").set(auth)).body.goals.map((g: { id: string }) => g.id);
+    expect(ids[0]).not.toBe("goal_forged");
+    expect(ids[1]).toBe(existing);
+    expect(ids[2]).not.toBe(existing);
+    expect(new Set(ids).size).toBe(3);
   });
 });
