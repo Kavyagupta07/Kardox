@@ -10,7 +10,15 @@ import {
   variability,
 } from "./primitives.js";
 
+/**
+ * Profile items are replaced wholesale on update. A client may echo back an
+ * item's existing id to keep it stable (decisions reference goal ids); the
+ * server only honours ids it already issued and assigns new ones otherwise.
+ */
+const profileItemId = z.string().trim().min(1).max(80).regex(/^[A-Za-z0-9_-]+$/).optional();
+
 export const incomeSourceSchema = z.object({
+  id: profileItemId,
   label: z.string().trim().min(1).max(80),
   type: z.enum(["salary", "freelance", "business", "rental", "interest", "other"]),
   amount: positivePaise,
@@ -20,6 +28,7 @@ export const incomeSourceSchema = z.object({
 });
 
 export const expenseItemSchema = z.object({
+  id: profileItemId,
   label: z.string().trim().min(1).max(80),
   category: z.string().trim().min(1).max(60),
   amount: positivePaise,
@@ -29,6 +38,7 @@ export const expenseItemSchema = z.object({
 });
 
 export const accountSchema = z.object({
+  id: profileItemId,
   type: z.enum(["savings", "current", "cash", "wallet"]),
   label: z.string().trim().min(1).max(80),
   balance: nonNegativePaise,
@@ -56,6 +66,7 @@ export const transactionSchema = z.object({
 export type TransactionInput = z.infer<typeof transactionSchema>;
 
 export const assetSchema = z.object({
+  id: profileItemId,
   type: z.enum(["cash", "deposit", "property", "vehicle", "gold", "other"]),
   label: z.string().trim().min(1).max(80),
   estimatedValue: nonNegativePaise,
@@ -64,6 +75,7 @@ export const assetSchema = z.object({
 });
 
 export const liabilitySchema = z.object({
+  id: profileItemId,
   type: z.enum(["home_loan", "car_loan", "personal_loan", "education_loan", "credit_card", "other"]),
   label: z.string().trim().min(1).max(80),
   balance: positivePaise,
@@ -73,6 +85,7 @@ export const liabilitySchema = z.object({
 });
 
 export const investmentSchema = z.object({
+  id: profileItemId,
   instrument: z.string().trim().min(1).max(80),
   assetClass: z.enum(["equity", "debt", "gold", "real_estate", "cash_equivalent", "other"]),
   investedValue: nonNegativePaise,
@@ -81,6 +94,7 @@ export const investmentSchema = z.object({
 });
 
 export const insurancePolicySchema = z.object({
+  id: profileItemId,
   type: z.enum(["term_life", "health", "vehicle", "other"]),
   premium: positivePaise,
   frequency,
@@ -89,6 +103,7 @@ export const insurancePolicySchema = z.object({
 });
 
 export const goalSchema = z.object({
+  id: profileItemId,
   title: z.string().trim().min(1).max(80),
   targetAmount: positivePaise,
   targetDate: isoDate,

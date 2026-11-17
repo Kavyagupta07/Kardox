@@ -16,20 +16,25 @@ export class Store {
 
   constructor(file: string | null) {
     this.file = file;
-    this.db = this.load();
+    const { db, migrated } = this.load();
+    this.db = db;
+    // Save a migrated store straight away so ids assigned during migration
+    // stay the same across restarts.
+    if (migrated) this.persist();
   }
 
-  private load(): Db {
-    if (!this.file) return createEmptyDb();
+  private load(): { db: Db; migrated: boolean } {
+    if (!this.file) return { db: createEmptyDb(), migrated: false };
     try {
       if (existsSync(this.file)) {
-        const raw = readFileSync(this.file, "utf8");
-        return migrate(JSON.parse(raw) as Partial<Db>);
+        const raw = JSON.parse(readFileSync(this.file, "utf8")) as Partial<Db>;
+        const db = migrate(raw);
+        return { db, migrated: raw.version !== db.version };
       }
     } catch {
       // Corrupt or unreadable store: start clean rather than crash the API.
     }
-    return createEmptyDb();
+    return { db: createEmptyDb(), migrated: false };
   }
 
   private persist(): void {

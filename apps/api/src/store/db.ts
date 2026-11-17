@@ -41,6 +41,21 @@ export interface ProfileData {
   onboardedAt: string | null;
 }
 
+/** Id prefix for each item list in a profile (matches the seed data). */
+export const PROFILE_ID_PREFIX = {
+  income: "inc",
+  expenses: "exp",
+  accounts: "acc",
+  assets: "ast",
+  liabilities: "lia",
+  investments: "inv",
+  insurance: "ins",
+  goals: "goal",
+} as const;
+
+export type ProfileSection = keyof typeof PROFILE_ID_PREFIX;
+export const PROFILE_SECTIONS = Object.keys(PROFILE_ID_PREFIX) as ProfileSection[];
+
 export interface CredentialRecord {
   userId: string;
   passwordHash: string;
@@ -126,7 +141,7 @@ export function emptyProfile(): ProfileData {
   };
 }
 
-export const DB_VERSION = 2;
+export const DB_VERSION = 3;
 
 export function createEmptyDb(): Db {
   return {

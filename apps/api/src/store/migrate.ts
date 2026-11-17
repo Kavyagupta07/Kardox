@@ -1,6 +1,7 @@
 import type { Transaction } from "@afi/shared-types";
 import { sha256Hex } from "../lib/crypto.js";
-import { createEmptyDb, DB_VERSION, type Db } from "./db.js";
+import { newId } from "../lib/ids.js";
+import { createEmptyDb, DB_VERSION, PROFILE_ID_PREFIX, PROFILE_SECTIONS, type Db } from "./db.js";
 
 interface LegacyTransaction {
   id: string;
@@ -23,6 +24,10 @@ function isLegacy(t: unknown): t is LegacyTransaction {
  * (positive amountMinor + direction, provenance, dedupeKey). Legacy rows kept
  * a sign in `amount` only for manual income; seed rows were all positive, so
  * the "Income" category is the most reliable credit signal.
+ *
+ * v2 -> v3: profile items saved through the API before it assigned ids were
+ * stored without `id`/`userId`; give each one a fresh id so list keys and
+ * deletes work again.
  */
 export function migrate(raw: Partial<Db> & { version?: number }): Db {
   const db: Db = { ...createEmptyDb(), ...raw } as Db;
@@ -56,6 +61,16 @@ export function migrate(raw: Partial<Db> & { version?: number }): Db {
       } satisfies Transaction;
     });
   }
+  for (const [userId, profile] of Object.entries(db.profiles)) {
+    for (const section of PROFILE_SECTIONS) {
+      const items = (profile[section] ?? []) as Array<{ id?: string | null; userId?: string }>;
+      for (const item of items) {
+        if (!item.id) item.id = newId(PROFILE_ID_PREFIX[section]);
+        if (!item.userId) item.userId = userId;
+      }
+    }
+  }
+
   db.version = DB_VERSION;
   return db;
 }
