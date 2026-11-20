@@ -59,8 +59,10 @@ USER node
 
 # DATA_FILE is resolved against process.cwd() (see src/config.ts) and
 # `npm run --workspace` executes the script with cwd set to the workspace dir,
-# so the store lands inside the mounted volume.
-VOLUME ["/app/apps/api/data"]
+# so the store lands in /app/apps/api/data. Mount persistent storage there:
+# docker-compose.yml declares the `api-data` named volume, and on Railway attach
+# a volume at this path. There is deliberately no VOLUME instruction: Railway
+# rejects Dockerfiles that use it.
 
 EXPOSE 4000
 

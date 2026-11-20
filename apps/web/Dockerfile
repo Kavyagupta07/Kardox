@@ -38,7 +38,12 @@ RUN npm run build --workspace @afi/web
 # ---------------------------------------------------------------------------
 FROM nginx:1.27-alpine AS runtime
 
-COPY apps/web/nginx.conf /etc/nginx/conf.d/default.conf
+# The official nginx image runs envsubst over /etc/nginx/templates/*.template at
+# start-up and writes the result to /etc/nginx/conf.d/. API_UPSTREAM is where
+# /api/ is proxied: the Compose service name by default, overridden on Railway
+# (api.railway.internal:4000).
+ENV API_UPSTREAM=api:4000
+COPY apps/web/nginx.conf.template /etc/nginx/templates/default.conf.template
 COPY --from=build /app/apps/web/dist /usr/share/nginx/html
 
 EXPOSE 80

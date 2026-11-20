@@ -17,9 +17,15 @@ server {
   gzip_types text/plain text/css application/javascript application/json image/svg+xml;
 
   # Same-origin API access: the SPA calls /api/v1/... and nginx forwards it to the
-  # api container. No trailing slash on proxy_pass, so the original URI is kept.
+  # api service. No trailing slash on proxy_pass, so the original URI is kept.
+  #
+  # API_UPSTREAM is filled in at container start by the nginx image's envsubst
+  # step (this file is copied to /etc/nginx/templates/). The Dockerfile defaults it
+  # to api:4000 for Docker Compose; on Railway set it to api.railway.internal:4000.
+  # envsubst only replaces variables that are set in the environment, so nginx's
+  # own $host, $uri etc. below are left alone.
   location /api/ {
-    proxy_pass http://api:4000;
+    proxy_pass http://${API_UPSTREAM};
     proxy_http_version 1.1;
     proxy_set_header Host              $host;
     proxy_set_header X-Real-IP         $remote_addr;
