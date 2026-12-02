@@ -1,0 +1,12 @@
+{
+  "expo": {
+    "extra": {
+      "eas": {
+        "projectId": "4f87f04e-1932-48cf-b890-a08c5ca3719f"
+      }
+    },
+    "android": {
+      "package": "com.moneyandmaps.app"
+    }
+  }
+}

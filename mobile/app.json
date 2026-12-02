@@ -1,7 +1,7 @@
 {
   "expo": {
-    "name": "Kayvyas",
-    "slug": "kayvyas",
+    "name": "Money&Maps",
+    "slug": "M&Ms",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
@@ -18,7 +18,7 @@
         "monochromeImage": "./assets/android-icon-monochrome.png"
       },
       "predictiveBackGestureEnabled": false,
-      "package": "com.kardox.kayvyas"
+      "package": "com.kardox"
     },
     "web": {
       "favicon": "./assets/favicon.png"
@@ -30,6 +30,16 @@
       "expo-splash-screen"
     ],
     "scheme": "kayvyas",
-    "backgroundColor": "#FBF3EE"
+    "backgroundColor": "#FBF3EE",
+    "extra": {
+      "router": {
+        "asyncRoutes": {
+          "web": true
+        }
+      },
+      "eas": {
+        "projectId": "50db4942-0dcb-43c0-8b0d-96f951635a2c"
+      }
+    }
   }
 }
