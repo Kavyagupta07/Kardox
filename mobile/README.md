@@ -1,6 +1,6 @@
-# Kayvyas mobile (Android + iOS)
+# Money & Maps mobile (Android + iOS)
 
-Expo / React Native app for the Kardox API (`apps/api`). One codebase, builds for both platforms.
+Expo / React Native app for the Money & Maps backend API (`apps/api`). One codebase, builds for both platforms.
 
 ## Run
 

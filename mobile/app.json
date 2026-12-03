@@ -1,24 +1,28 @@
 {
   "expo": {
     "name": "Money&Maps",
-    "slug": "M&Ms",
+    "slug": "moneyandmaps",
+    "owner": "moneyandmaps.com",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "automatic",
     "ios": {
       "supportsTablet": false,
-      "bundleIdentifier": "com.kardox.kayvyas"
+      "bundleIdentifier": "com.moneyandmaps",
+      "infoPlist": {
+        "ITSAppUsesNonExemptEncryption": false
+      }
     },
     "android": {
       "adaptiveIcon": {
-        "backgroundColor": "#7A1E2E",
+        "backgroundColor": "#000000",
         "foregroundImage": "./assets/android-icon-foreground.png",
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
       },
       "predictiveBackGestureEnabled": false,
-      "package": "com.kardox"
+      "package": "com.moneyandmaps"
     },
     "web": {
       "favicon": "./assets/favicon.png"
@@ -27,9 +31,21 @@
       "expo-router",
       "expo-font",
       "expo-secure-store",
-      "expo-splash-screen"
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/splash-icon.png",
+          "imageWidth": 200,
+          "resizeMode": "contain",
+          "backgroundColor": "#000000",
+          "dark": {
+            "backgroundColor": "#000000"
+          }
+        }
+      ],
+      "expo-status-bar"
     ],
-    "scheme": "kayvyas",
+    "scheme": "moneyandmaps",
     "backgroundColor": "#FBF3EE",
     "extra": {
       "router": {
@@ -38,7 +54,7 @@
         }
       },
       "eas": {
-        "projectId": "50db4942-0dcb-43c0-8b0d-96f951635a2c"
+        "projectId": "9d53ee4f-e340-4442-af3d-cd0ab44cc1bd"
       }
     }
   }

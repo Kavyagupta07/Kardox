@@ -4,7 +4,7 @@ import { BackBar, Card, Icon, Screen, T } from "@/components/ui";
 import { useTheme } from "@/theme";
 
 const FAQ: Array<[string, string]> = [
-  ["Does Kayvyas move my money?", "No. It only calculates and explains. It never initiates payments or transfers."],
+  ["Does Money & Maps move my money?", "No. It only calculates and explains. It never initiates payments or transfers."],
   ["Where do the numbers come from?", "From the details you enter and your recorded transactions. Every result shows its assumptions and a versioned formula."],
   ["How accurate are the answers?", "Each answer shows how sure it is, based on how complete your profile is. Adding more detail raises confidence."],
   ["Can I connect my bank?", "Not yet. For now, details are added manually from Financial Twin."],

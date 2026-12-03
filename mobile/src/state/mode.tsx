@@ -14,7 +14,7 @@ interface ModeValue {
 }
 
 const Ctx = createContext<ModeValue | null>(null);
-const KEY = "kayvyas.mode";
+const KEY = "moneyandmaps.mode";
 
 export function ModeProvider({ children }: { children: ReactNode }) {
   const [mode, setModeState] = useState<AssistantMode>("calm");

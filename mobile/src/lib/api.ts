@@ -28,7 +28,7 @@ import { Platform } from "react-native";
 const HOST = process.env.EXPO_PUBLIC_API_URL ?? (Platform.OS === "android" ? "http://10.0.2.2:4000" : "http://localhost:4000");
 export const BASE = `${HOST}/api/v1`;
 
-const TOKEN_KEY = "kayvyas.token";
+const TOKEN_KEY = "moneyandmaps.token";
 let memoryToken: string | null = null;
 
 export async function loadToken(): Promise<string | null> {

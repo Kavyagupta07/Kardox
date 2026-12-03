@@ -82,7 +82,7 @@ interface ThemeCtx {
 }
 
 const Ctx = createContext<ThemeCtx | null>(null);
-const KEY = "kayvyas.theme";
+const KEY = "moneyandmaps.theme";
 
 export function ThemeProvider({ children }: { children: ReactNode }) {
   const system = useColorScheme();

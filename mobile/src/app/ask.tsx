@@ -133,7 +133,7 @@ function Assistant({ m, bg, accent, onAction }: { m: Msg; bg: string; accent: st
       <View style={{ backgroundColor: bg, borderRadius: 18, borderTopLeftRadius: 4, padding: 14, gap: 8 }}>
         <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
           <Icon name="sparkles" size={14} color={accent} />
-          <T size={12} weight="semi" color={accent}>Kayvyas</T>
+          <T size={12} weight="semi" color={accent}>Money & Maps</T>
         </View>
         <T style={{ lineHeight: 21 }}>{m.text}</T>
         {m.missing && m.missing.length > 0 && (

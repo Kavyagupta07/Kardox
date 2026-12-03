@@ -37,7 +37,7 @@ export default function Settings() {
         {link("construct-outline", "Financial details", undefined, "/onboarding")}
       </Card>
       <Card style={{ gap: 4 }}>
-        <T size={12} faint>Kayvyas v{Constants.expoConfig?.version ?? "1.0.0"}</T>
+        <T size={12} faint>Money & Maps v{Constants.expoConfig?.version ?? "1.0.0"}</T>
         <T size={11} faint>Connected to {BASE}</T>
       </Card>
     </Screen>

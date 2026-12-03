@@ -1,6 +1,6 @@
-# Kayvyas mobile: how to run and test
+# Money & Maps mobile: how to run and test
 
-This app talks to the Kardox API in `apps/api`, so run the API first.
+This app talks to the backend API in `apps/api`, so run the API first.
 
 ## 1. One-time setup
 
